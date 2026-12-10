@@ -23,7 +23,8 @@
       "新增的 12 个视觉算法节点为方案性参考（Tesla 式视觉栈在等距视角下的降维映射），截至 2026-12-10 未发现对应的 PoE2 开源实现。",
       "ExileVision 的仓库描述称 computer vision overlay，但默认分支 README 实际描述的是基于 poe.ninja 的通货追踪工具，CV 能力未在 README 中得到证实。",
       "poe2-layout-detection 仍读取 Client.txt，并非严格纯视觉；保留该节点以反映现有实现。",
-      "未检索到 PoE2 强化学习项目（total_count=0）；纯视觉闭环仍缺数据与仿真器。"
+      "未检索到 PoE2 强化学习项目（total_count=0）；纯视觉闭环仍缺数据与仿真器。",
+      "视觉算法节点的落地方案定位为离线/私服研究，不含线上自动输入、反检测或规避反作弊的内容。"
     ],
     "removed": {
       "repositories": [
@@ -468,84 +469,168 @@
       "type": "VisionAlgorithm",
       "label": "视觉骨干网络 (CNN/ViT)",
       "description": "从屏幕帧提取多尺度特征，替代手工规则与内存状态；可选用 ResNet/ViT 或实时轻量骨干。方案性节点，暂无 PoE2 开源实现证据。",
-      "status": "proposed"
+      "status": "proposed",
+      "plan": [
+        "采集：DXGI Desktop Duplication 抓取 1920×1080 窗口化全屏画面，固定 30 FPS，裁掉黑边与任务栏。",
+        "模型：MobileNetV3-Small / ResNet-18 起步，输入 960×540，输出 1/8、1/16 多尺度特征；稳定后可换 ViT-S。",
+        "训练：ImageNet 预训练 + PoE2 画面微调，混合精度；目标单帧前向 < 15 ms（RTX 3060 级）。",
+        "部署：导出 ONNX，用 ONNX Runtime / TensorRT FP16 推理；仅处理已录制或屏幕像素，不注入进程、不读内存。",
+        "评估：在录像回放上测 FPS 与特征稳定性，按 UI 缩放、语言、地图类型分组统计。"
+      ]
     },
     {
       "id": "alg:semantic_segmentation",
       "type": "VisionAlgorithm",
       "label": "语义分割",
       "description": "逐像素区分地形、可走区域、UI 元素与技能特效，为可通行区域与界面理解提供基础。",
-      "status": "proposed"
+      "status": "proposed",
+      "plan": [
+        "标签体系：可走地面、墙体/障碍、水/岩浆、Tab 地图区域、HUD 面板、技能特效，共 6–8 类。",
+        "数据：从 poe2-layout-detection 录像抽帧 5k–10k，用 CVAT 标注；按幕/区域分组切分，避免同场景泄漏。",
+        "模型：SegFormer-B0 或 U-Net(ResNet-18)，输入 1024×576，输出同尺寸 mask。",
+        "后处理：把屏幕 mask 投影到 2.5D 网格，过滤技能特效遮挡，时序投票平滑边缘。",
+        "指标：地面/障碍 mIoU ≥ 0.75，单帧 < 25 ms；失败样本进入人工复核队列。"
+      ]
     },
     {
       "id": "alg:object_detection",
       "type": "VisionAlgorithm",
       "label": "目标检测",
       "description": "定位怪物、掉落、NPC、传送门等实体，输出类别与包围框。",
-      "status": "proposed"
+      "status": "proposed",
+      "plan": [
+        "类别：普通/魔法/稀有/传奇怪物、玩家、掉落物、传送门、NPC、可交互物，共 7–10 类。",
+        "数据：录像抽帧 + 颜色/图标规则生成伪标签 + 人工修正；小目标与密集怪群过采样。",
+        "模型：YOLOv8n 或 RT-DETR-R18，输入 1280×720，NMS 后处理；优先保证实时性。",
+        "训练：Mosaic、HSV、缩放与遮挡增强；按地图类型切分验证集。",
+        "指标：mAP@0.5 ≥ 0.7，单帧 < 20 ms；对技能特效遮挡、怪物重叠做专项测试。"
+      ]
     },
     {
       "id": "alg:multi_object_tracking",
       "type": "VisionAlgorithm",
       "label": "多目标跟踪",
       "description": "跨帧维持实体 ID 与运动轨迹，处理遮挡、快速位移与特效干扰。",
-      "status": "proposed"
+      "status": "proposed",
+      "plan": [
+        "跟踪器：ByteTrack 或 OC-SORT，检测框 + Kalman 滤波 + IoU 关联。",
+        "状态：为实体维护 track_id、类别、屏幕坐标、存活帧数与置信度。",
+        "遮挡处理：用轨迹预测补位；目标消失 0.5 s 后回收 ID，避免掉落物误关联。",
+        "评估：MOTA / IDF1，重点统计稀有怪与掉落物的 ID 切换次数。",
+        "输出：时序状态图，供行为克隆、VLA 与视觉导航共用。"
+      ]
     },
     {
       "id": "alg:temporal_fusion",
       "type": "VisionAlgorithm",
       "label": "时序融合",
       "description": "融合多帧信息估计速度、技能冷却与弹道轨迹，弥补单帧歧义。",
-      "status": "proposed"
+      "status": "proposed",
+      "plan": [
+        "窗口：8–16 帧（约 0.3–0.5 s），轻量 3D CNN 或时序 Transformer。",
+        "任务：估计移动速度、技能冷却、弹道轨迹与目标切换。",
+        "数据：连续录像片段 + 检测/跟踪结果作为输入，完全离线。",
+        "训练：下一帧预测自监督 + 下游任务微调，显存控制在 8 GB 内。",
+        "延迟：滑动窗口增量推理，感知到状态更新端到端 < 40 ms。"
+      ]
     },
     {
       "id": "alg:behavior_cloning",
       "type": "VisionAlgorithm",
       "label": "行为克隆 (BC)",
       "description": "从人类游玩录像学习「画面 → 动作」映射，替代手写规则脚本；需要大量带操作标签的数据。",
-      "status": "proposed"
+      "status": "proposed",
+      "plan": [
+        "动作空间：移动方向、技能 1–5、药剂、交互、拾取，离散化并附鼠标相对位移。",
+        "数据：录制人类游玩（屏幕帧 + 键鼠事件时间戳）50–100 小时，按 build 与地图分层。",
+        "模型：视觉骨干 + 时序编码器 + 多任务动作头，同时预测动作与冷却状态。",
+        "训练：类别不平衡加权，离线验证动作准确率与轨迹相似度。",
+        "评估：只在录像回放或私服闭环验证，不向线上客户端发送输入。"
+      ]
     },
     {
       "id": "alg:vla",
       "type": "VisionAlgorithm",
       "label": "视觉-语言-动作模型 (VLA)",
       "description": "以截图与文本指令为输入直接输出动作的端到端策略；推理延迟与数据需求较高。",
-      "status": "proposed"
+      "status": "proposed",
+      "plan": [
+        "输入：截图 + 文本指令（清图、拾取、回城、查价），输出离散动作或动作 chunk。",
+        "模型：开源 VLM（Qwen2.5-VL-3B/7B 或 LLaVA-1.6）+ 动作解码头，LoRA 微调。",
+        "数据：指令-截图-动作三元组；先用行为克隆数据自动生成指令描述。",
+        "推理：4-bit 量化，目标 < 200 ms/步；高频控制仍由轻量策略负责。",
+        "评估：指令遵循率与动作合理性；仅离线/私服，不接入线上。"
+      ]
     },
     {
       "id": "alg:occupancy_grid",
       "type": "VisionAlgorithm",
       "label": "2.5D 占用/可通行网格",
       "description": "把画面投影为俯视网格，标记可走、障碍与危险区域；是 BEV/占用网络在等距视角下的降维版本。",
-      "status": "proposed"
+      "status": "proposed",
+      "plan": [
+        "来源：Tab 地图、语义分割结果与录像中的行走轨迹。",
+        "网格：以角色为中心 64×64 或 128×128，格子 0.5–1 m，值取可走/障碍/危险/未知。",
+        "融合：地图先验 + 实时分割 + 轨迹占据，按时间衰减旧观测。",
+        "输出：可通行图与 frontier 前沿点，供视觉导航使用。",
+        "评估：与录制实际路线对比，统计可走区域覆盖率、碰撞率与卡住次数。"
+      ]
     },
     {
       "id": "alg:visual_navigation",
       "type": "VisionAlgorithm",
       "label": "视觉导航与路径规划",
       "description": "在占用网格上做路径搜索与局部避障，替代基于内存坐标的寻路。",
-      "status": "proposed"
+      "status": "proposed",
+      "plan": [
+        "全局规划：在占用网格上运行 A* / JPS，输出 waypoint 序列。",
+        "局部避障：对怪物与投射物用势场或 MPC 微调，避免贴墙与走进特效。",
+        "执行边界：只输出建议路径，由离线回放或人工执行，不直接驱动客户端。",
+        "评估：路径长度、到达率、卡住率，并与人类路线做对比。",
+        "真值：复用 poe2-layout-detection 录制的行走路线作为评测基准。"
+      ]
     },
     {
       "id": "alg:auto_labeling",
       "type": "VisionAlgorithm",
       "label": "离线自动标注",
       "description": "用录像、回放与规则生成训练标签，降低人工标注成本。",
-      "status": "proposed"
+      "status": "proposed",
+      "plan": [
+        "流程：录像 → 抽帧 → OCR/UI 规则解析 → 检测伪标签 → 人工抽检修正。",
+        "工具：CVAT 或 Label Studio；用主动学习挑选低置信度帧优先标注。",
+        "质量：双人复核 5–10%，保持类别平衡，数据集按版本号管理。",
+        "产出：检测、分割、跟踪标签，供 12 个视觉节点共享。",
+        "合规：只处理已录制素材，不接触线上游戏进程。"
+      ]
     },
     {
       "id": "alg:shadow_mode",
       "type": "VisionAlgorithm",
       "label": "影子模式评测",
       "description": "模型与人类操作离线并行对比，分歧片段自动采样，构建失败场景库。",
-      "status": "proposed"
+      "status": "proposed",
+      "plan": [
+        "回放：按时间轴重放录像，模型离线推理并记录每步输出。",
+        "对比：与人类键鼠事件对齐，计算动作分歧、路径偏差与目标遗漏。",
+        "采样：分歧超过阈值时自动截取前后 5–10 s，进入失败场景库。",
+        "指标：分歧率、任务完成率、平均决策延迟，按地图与 build 分组。",
+        "复用：接入 poe-bench 的任务定义与引擎校验评分框架。"
+      ]
     },
     {
       "id": "alg:domain_adaptation",
       "type": "VisionAlgorithm",
       "label": "域适应",
       "description": "应对 UI 改版、赛季更新、分辨率与语言差异导致的画面分布漂移。",
-      "status": "proposed"
+      "status": "proposed",
+      "plan": [
+        "漂移来源：UI 改版、赛季机制、分辨率/UI 缩放、9 种客户端语言、技能特效。",
+        "增强：颜色抖动、裁剪缩放、UI 贴图替换与风格随机化。",
+        "回归集：每个新补丁建立 200–500 帧测试集，监控 mIoU/mAP 下降。",
+        "微调：少量新数据做 LoRA 或最后一层微调，混入旧数据防止遗忘。",
+        "监控：按客户端版本记录离线回放指标，跌破阈值触发再训练。"
+      ]
     }
   ],
   "edges": [
