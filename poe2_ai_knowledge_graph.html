@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PoE2 AI 生态知识图谱</title>
+<style>
+  :root{
+    --bg:#0b0f17; --panel:#0f1521; --panel2:#131b29; --line:#22304a;
+    --text:#e6edf7; --muted:#8b9bb4; --accent:#4f8cff;
+    --repo:#4f8cff; --tech:#22c55e; --plat:#f59e0b; --data:#a78bfa;
+    --model:#f43f5e; --game:#eab308; --gap:#64748b;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    overflow:hidden;
+  }
+  #app{display:flex;height:100vh;width:100vw}
+  aside{
+    width:340px;flex:0 0 340px;height:100%;overflow-y:auto;
+    background:linear-gradient(180deg,var(--panel),#0b111c);
+    border-right:1px solid var(--line);padding:18px 16px 28px;
+  }
+  aside::-webkit-scrollbar{width:8px}
+  aside::-webkit-scrollbar-thumb{background:#26344d;border-radius:8px}
+  h1{font-size:17px;margin:0 0 4px;letter-spacing:.2px}
+  .sub{font-size:11.5px;color:var(--muted);margin:0 0 12px;line-height:1.6}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 14px}
+  .stat{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+  .stat b{display:block;font-size:15px;font-variant-numeric:tabular-nums}
+  .stat span{font-size:10.5px;color:var(--muted)}
+  .search input{
+    width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:9px;
+    color:var(--text);padding:9px 11px;font-size:12.5px;outline:none;
+  }
+  .search input:focus{border-color:#3a5b8f}
+  .legend{margin:14px 0 8px;display:flex;flex-direction:column;gap:5px}
+  .legend label{display:flex;align-items:center;gap:8px;font-size:12px;color:#c7d3e5;cursor:pointer;user-select:none}
+  .legend input{accent-color:var(--accent);width:13px;height:13px}
+  .dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:0 0 9px}
+  .legend .cnt{margin-left:auto;color:var(--muted);font-size:10.5px}
+  .hint{font-size:11px;color:var(--muted);line-height:1.7;margin:10px 0 12px}
+  .details{
+    background:var(--panel2);border:1px solid var(--line);border-radius:12px;
+    padding:12px;font-size:12px;line-height:1.65;color:#c7d3e5;min-height:60px;
+  }
+  .details h2{font-size:14px;margin:0 0 6px;line-height:1.4;word-break:break-word}
+  .badge{display:inline-block;font-size:10px;padding:1px 7px;border-radius:20px;margin:0 0 8px;font-weight:600}
+  .kv{margin:6px 0 0;display:grid;grid-template-columns:64px 1fr;gap:3px 8px;font-size:11.5px}
+  .kv .k{color:var(--muted)}
+  .kv .v{word-break:break-word}
+  .desc{color:#b7c4d8;margin:8px 0 0}
+  .rels{margin-top:12px;border-top:1px solid var(--line);padding-top:9px}
+  .rels h3{font-size:11px;color:var(--muted);margin:8px 0 5px;font-weight:600;letter-spacing:.4px}
+  .rel{padding:5px 0;border-bottom:1px dashed #1c283c;font-size:11.5px;line-height:1.5}
+  .rel:last-child{border-bottom:none}
+  .rel .tag{color:#7fa8e8;font-weight:600}
+  .rel .ev{display:block;color:#7f8fa8;font-size:10.5px;margin-top:1px}
+  .rel a{color:#8fb7ff;text-decoration:none}
+  .caveats{margin-top:16px;border-top:1px solid var(--line);padding-top:10px}
+  .caveats summary{font-size:11px;color:var(--muted);cursor:pointer;outline:none}
+  .caveats ul{margin:8px 0 0;padding-left:16px;color:#7f8fa8;font-size:10.8px;line-height:1.65}
+  .caveats li{margin-bottom:6px}
+  main{position:relative;flex:1;min-width:0;height:100%}
+  canvas{display:block;width:100%;height:100%;cursor:grab}
+  canvas.dragging{cursor:grabbing}
+  #tooltip{
+    position:absolute;pointer-events:none;background:rgba(10,16,26,.96);
+    border:1px solid #2a3b58;border-radius:7px;padding:5px 9px;font-size:11.5px;
+    color:#dbe6f7;opacity:0;transition:opacity .12s;white-space:nowrap;z-index:5;
+  }
+  .controls{position:absolute;right:14px;top:14px;display:flex;gap:8px}
+  .controls button{
+    background:rgba(19,27,41,.9);border:1px solid var(--line);color:#c7d3e5;
+    border-radius:8px;padding:6px 10px;font-size:11.5px;cursor:pointer;
+  }
+  .controls button:hover{border-color:#3a5b8f;color:#fff}
+  @media (max-width:860px){
+    #app{flex-direction:column}
+    aside{width:100%;flex:0 0 auto;height:46vh;border-right:none;border-bottom:1px solid var(--line)}
+    main{height:54vh}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <aside>
+    <h1>PoE2 AI 生态知识图谱</h1>
+    <p class="sub">公开 GitHub 仓库 · 快照 2026-12-10<br>目标账号 1334134234134 已核实为 0 仓库</p>
+    <div class="stats" id="stats"></div>
+    <div class="search"><input id="search" placeholder="搜索仓库 / 技术 / 数据源…"></div>
+    <div class="legend" id="legend"></div>
+    <div class="hint">拖拽节点 · 滚轮缩放 · 拖动空白平移 · 点击节点查看关系与证据</div>
+    <div class="details" id="details">点击任意节点，查看它的技术关系与 README/API 证据。</div>
+    <details class="caveats">
+      <summary>数据说明与局限</summary>
+      <ul id="caveats"></ul>
+    </details>
+  </aside>
+  <main id="canvasWrap">
+    <canvas id="graph"></canvas>
+    <div id="tooltip"></div>
+    <div class="controls">
+      <button id="reset">重置视图</button>
+      <button id="togglePhysics">暂停布局</button>
+    </div>
+  </main>
+</div>
+<script>
+const GRAPH = {"meta":{"title":"PoE2 AI 视觉 / Agent 生态知识图谱","generated_at":"2026-12-10","scope":"公开 GitHub 上的 Path of Exile 2 AI、计算机视觉、自动化与 Agent 工具生态","source_account":"1334134234134（认证后核实：public_repos=0，owned repos=0，orgs=0，gists=0，starred=0）","method":"GitHub REST API 检索 + 仓库元数据 + README 阅读；检索词：poe2 / poe2 vision / poe2 ocr / poe2 bot / poe2 reinforcement learning / poe2 computer vision / path of exile ai agent / ExileApi","search_totals":{"poe2":2349,"poe2 vision":1,"poe2 ocr":20,"poe2 bot":36,"poe2 reinforcement learning":0,"poe2 computer vision":1,"path of exile ai agent":9,"ExileApi":112},"selected_repos":20,"total_stars":6487,"caveats":["目标账号 1334134234134 经授权后仍为 0 仓库（含私有），因此本图谱基于公开 GitHub 生态，而非该账号内容。","ExileVision 的仓库描述称 computer vision overlay，但默认分支 README 实际描述的是基于 poe.ninja 的通货追踪工具，CV 能力未在 README 中得到证实。","poe_bot 与 ExileApi 均起源于 PoE1，PoE2 适配程度仅依据 README 自述，未做代码级验证。","Star 数、语言、许可证、更新时间均为 2026-12-10 的 API 快照。","未检索到 PoE2 强化学习项目（total_count=0）；当前生态以 OCR / 内存读取 / LLM 工具调用为主，缺少端到端视觉决策智能体。"]},"nodes":[{"id":"game:poe2","type":"Game","label":"Path of Exile 2","description":"ARPG，本图谱所有项目的目标游戏；部分 Agent 项目标注适配 Patch 0.5.5。","url":"https://pathofexile2.com"},{"id":"repo:franciscobarrios/ExileVision","type":"Repository","category":"Perception","label":"ExileVision","stars":1,"language":"Python","license":"MIT","pushed":"2026-07-19","url":"https://github.com/franciscobarrios/ExileVision","description":"仓库描述：面向 PoE2 的自动化、非侵入式计算机视觉与实时 overlay 套件。README 实际内容为通货净值追踪与 poe.ninja 实时汇率。","evidence":"GitHub topics 含 vision；README 首段为 'Wreaclast Currency Tracker (PoE2)'，扫描仓库并调用 poe.ninja API。"},{"id":"repo:Alzucard/poe2-layout-detection","type":"Repository","category":"Perception","label":"poe2-layout-detection","stars":1,"language":"Python","license":"MIT","pushed":"2026-12-09","url":"https://github.com/Alzucard/poe2-layout-detection","description":"录制 PoE2 区域地图布局、行走路线与地图标签，按区域实例归档并聚类为 layout。","evidence":"README：只录屏并读取 Client.txt，不读内存；不对实时游戏做 OCR，视频结束后离线识别文字。"},{"id":"repo:Denzeriko/RuneHelper","type":"Repository","category":"Perception","label":"RuneHelper","stars":18,"language":"C++","license":"MIT","pushed":"2026-12-03","url":"https://github.com/Denzeriko/RuneHelper","description":"PoE2 Runeshape 菜单价格 overlay，支持 9 种客户端语言的屏幕 OCR，原生支持 Windows/Linux。","evidence":"README：reads the screen with OCR in 9 client languages；topics 含 ocr、overlay、price-checker。"},{"id":"repo:nokranger/poe-price-check","type":"Repository","category":"Perception","label":"poe-price-check","stars":8,"language":"Python","license":"MIT","pushed":"2026-09-04","url":"https://github.com/nokranger/poe-price-check","description":"PoE2 overlay 价格检查器，OCR 读取屏幕物品并显示 poe.ninja 价格。","evidence":"仓库描述：reads items on screen via OCR and shows poe.ninja prices。"},{"id":"repo:FuzzySideUp/PoEPriceCheck","type":"Repository","category":"Perception","label":"PoEPriceCheck","stars":1,"language":"Swift","license":"MIT","pushed":"2026-11-01","url":"https://github.com/FuzzySideUp/PoEPriceCheck","description":"macOS 价格检查器，通过 GeForce NOW 串流场景对屏幕 tooltip 做 OCR，再走 poe.ninja 与模糊交易搜索。","evidence":"README/描述：on-screen OCR + poe.ninja + fuzzy trade searches，topics 含 geforce-now、macos。"},{"id":"repo:tachikoma-av/poe_bot","type":"Repository","category":"Automation","label":"poe_bot","stars":73,"language":"Python","license":"NOASSERTION","pushed":"2025-03-09","url":"https://github.com/tachikoma-av/poe_bot","description":"由 PoE1 地图 bot 改造的 PoE2 自动化脚本，含 HUD 插件、战斗与地图循环，README 标注 PoE2 可 24/7 运行。","evidence":"README：'leftovers from poe1 adapted to run for poe2'；待办含 combat.py 重写、map device、ritual 买卖逻辑。"},{"id":"repo:AlphaCaster/FollowLad","type":"Repository","category":"Automation","label":"FollowLad","stars":4,"language":"C#","license":"NOASSERTION","pushed":"2025-01-08","url":"https://github.com/AlphaCaster/FollowLad","description":"基于 ExileApi2 的 PoE2 跟随 bot 插件，维持与目标角色的距离并自动移动。","evidence":"README：'ExileApi2 Follow Bot for POE2'；IdleDistance 用于避免在阈值内反复触发移动。"},{"id":"repo:MMMJR/MP2-Bot-DPB-POE2-","type":"Repository","category":"Automation","label":"MP2-Bot-DPB-POE2","stars":3,"language":"C#","license":"AGPL-3.0","pushed":"2026-03-07","url":"https://github.com/MMMJR/MP2-Bot-DPB-POE2-","description":"构建在 DreamPoeBot 2 框架之上的轻量 PoE2 自动化实现，带模块化插件。","evidence":"仓库描述：'built on top of the DreamPoeBot 2 framework, featuring modular plugins for Path of Exile automation'。"},{"id":"repo:Qvin0000/ExileApi","type":"Repository","category":"Platform","label":"ExileApi (PoeHUD fork)","stars":134,"language":"C#","license":"NOASSERTION","pushed":"2022-12-08","url":"https://github.com/Qvin0000/ExileApi","description":"PoeHUD 的私有分支，按结构体读取游戏内存，DX11 渲染，插件可源码编译；是大量 PoE bot 插件的基础框架。","evidence":"README：'Read memory like structs'、'New rendering with DX11'、'Plugins can compile from source'；最后推送为 2022 年（PoE1 时代）。"},{"id":"repo:lifan-builds/poe2brain","type":"Repository","category":"Agent","label":"poe2brain","stars":279,"language":"Python","license":"GPL-3.0","pushed":"2026-12-09","url":"https://github.com/lifan-builds/poe2brain","description":"Agent 原生的 PoE2 数值智能引擎：headless LuaJIT PoB2 计算、353 个构筑、Trade2 升级、crafting EV、过滤器生成，提供 45+ CLI/MCP 工具。","evidence":"README 徽章：MCP + CLI 61 Tools (1:1)；描述：headless LuaJIT PoB2 dewatering、353 sleeper builds、Trade2 upgrades、crafting EV & 2AM filters。"},{"id":"repo:lifan-builds/poe-bench","type":"Repository","category":"Evaluation","label":"poe-bench","stars":1,"language":"Python","license":"GPL-3.0","pushed":"2026-12-09","url":"https://github.com/lifan-builds/poe-bench","description":"Terminal-Bench 风格的 PoE2 Agent 离线执行基准，22 个确定性任务，使用 headless PoB2、ModPoolEngine、Regex Engine、FilterValidator 做引擎验证评分。","evidence":"README：'engine-verified grading via real offline headless LuaJIT Path of Building 2... zero LLM-as-a-judge'；18 模型 × 9 任务 = 162 trials。"},{"id":"repo:exilemoulei/pob4agents","type":"Repository","category":"Agent","label":"pob4agents","stars":373,"language":"Python","license":"GPL-3.0","pushed":"2026-12-09","url":"https://github.com/exilemoulei/pob4agents","description":"面向 AI Agent 的 Path of Building 工具：对话导入构筑、真实运行 PoB 计算、查询 PoEDB/Wiki、搜索交易与工艺。","evidence":"README：'import PoE builds via chat, run real PoB calcs, check PoEDB/Wiki, search trade & crafting'；支持 PoE1/PoE2。"},{"id":"repo:vanzan01/poe2scout-mcp","type":"Repository","category":"Agent","label":"poe2scout-mcp","stars":23,"language":"TypeScript","license":"MIT","pushed":"2025-08-23","url":"https://github.com/vanzan01/poe2scout-mcp","description":"POE2Scout 交易情报 MCP Server，提供 11 个交易工具；含 2 req/s 限流、L1 内存 + L2 SQLite 缓存、熔断与重试。","evidence":"README 架构图：POE2Scout API → MCP Server → Claude Code/LLM；'Rate Limiter / Circuit Breaker / Retry Logic'。"},{"id":"repo:bibilabu-bot/poe2-agent-tools","type":"Repository","category":"Agent","label":"poe2-agent-tools","stars":0,"language":"JavaScript","license":"NOASSERTION","pushed":"2026-10-20","url":"https://github.com/bibilabu-bot/poe2-agent-tools","description":"PoE2 构筑规划器、数据编译工具与 AI Agent 结构化知识库；Agent 基础循环使用 LangGraph，Electron 桌面端。","evidence":"README：'智能体基础循环使用 LangGraph'；tools/jewel-compiler 从 PoE2DB、PoB2 与官方数据生成珠宝规则。"},{"id":"repo:GafGafGaf5612/filterblade-mcp","type":"Repository","category":"Agent","label":"filterblade-mcp","stars":1,"language":"TypeScript","license":"MIT","pushed":"2026-12-06","url":"https://github.com/GafGafGaf5612/filterblade-mcp","description":"FilterBlade 的 MCP Server：让 AI Agent 在真实浏览器中检查并编辑 PoE2 掉落过滤器（颜色、自定义规则、tier、导入导出、快照）。","evidence":"README：'inspect and edit Path of Exile 2 loot filters in a live browser'；topics 含 chrome-devtools、mcp-server。"},{"id":"repo:avdergh/poe2-exile-architect","type":"Repository","category":"Agent","label":"poe2-exile-architect","stars":9,"language":"Python","license":"MIT","pushed":"2026-09-18","url":"https://github.com/avdergh/poe2-exile-architect","description":"用 AI Agent 与 Path of Building 研究、创建和理解 PoE2 构筑，提供 MCP Server 与知识库。","evidence":"仓库描述：'Research, create, and understand Path of Exile 2 builds with AI agents and Path of Building'；topics 含 knowledge-base、mcp-server。"},{"id":"repo:PathOfBuildingCommunity/PathOfBuilding-PoE2","type":"Repository","category":"Engine","label":"Path of Building PoE2","stars":2008,"language":"Lua","license":"NOASSERTION","pushed":"2026-12-09","url":"https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2","description":"PoE2 的离线构筑计算引擎，多个 Agent 项目将其作为可信数值来源（headless LuaJIT 调用）。","evidence":"被 poe2brain、poe-bench、pob4agents、poe2-exile-architect 的 README 明确引用为计算后端。"},{"id":"repo:PonyWarrior/poewiki-md","type":"Repository","category":"Data","label":"poewiki-md","stars":0,"language":"HTML","license":"NOASSERTION","pushed":"2026-12-09","url":"https://github.com/PonyWarrior/poewiki-md","description":"poewiki.net 的纯 Markdown 文本镜像，供 AI Agent 做知识检索。","evidence":"仓库描述：'Plain-Markdown text mirror of poewiki.net for AI agents'。"},{"id":"repo:NeverSinkDev/NeverSink-Filter-for-PoE2","type":"Repository","category":"Data","label":"NeverSink Filter PoE2","stars":2861,"language":"-","license":"MIT","pushed":"2026-10-15","url":"https://github.com/NeverSinkDev/NeverSink-Filter-for-PoE2","description":"PoE2 掉落过滤器，定义颜色、音效、地图图标与光柱规则，是过滤器生成类 Agent 工具的数据/规则来源。","evidence":"仓库描述：lootfilter adding colors, sounds, map icons, beams。"},{"id":"repo:Kyusung4698/PoE-Overlay","type":"Repository","category":"Tooling","label":"PoE-Overlay","stars":689,"language":"TypeScript","license":"MIT","pushed":"2026-12-05","url":"https://github.com/Kyusung4698/PoE-Overlay","description":"PoE/PoE2 价格检查 overlay，提供即时 ML 估价与交易查询，是交易数据分析类项目的代表实现。","evidence":"仓库描述：'Instant ML estimates, no trade rate limits'。"},{"id":"tech:screen_capture","type":"Technique","label":"屏幕捕捉","description":"对游戏窗口做画面采集，是视觉类方案的前置步骤。"},{"id":"tech:cv","type":"Technique","label":"计算机视觉","description":"对截屏做图像分析、目标检测或模板匹配，推断游戏状态。"},{"id":"tech:ocr","type":"Technique","label":"OCR 文字识别","description":"识别屏幕上的物品名、价格、菜单文字；本生态中最主流的感知手段。"},{"id":"tech:layout_detection","type":"Technique","label":"地图布局检测","description":"从 Tab 地图或录像中提取区域布局、路线与标签。"},{"id":"tech:memory_reading","type":"Technique","label":"游戏内存读取","description":"按结构体读取进程内存获取实体/地图数据，非视觉方案，但常与自动化 bot 配合。"},{"id":"tech:input_automation","type":"Technique","label":"输入注入 / 自动化操作","description":"模拟鼠标键盘或框架级操作，驱动角色移动、战斗、拾取。"},{"id":"tech:pathfinding","type":"Technique","label":"寻路与导航","description":"跟随目标、地图循环、路线规划等移动决策。"},{"id":"tech:llm_planning","type":"Technique","label":"LLM 规划与工具调用","description":"由大模型解析意图、规划多步任务并调用外部工具，而非直接玩画面。"},{"id":"tech:mcp","type":"Technique","label":"MCP 工具协议","description":"Model Context Protocol，把游戏数据/计算能力暴露给 Claude Code、Cursor、Codex 等客户端。"},{"id":"tech:pob_calc","type":"Technique","label":"PoB 离线数值计算","description":"调用 Path of Building 的 Lua 计算引擎做 DPS、词条、装备收益等确定性计算。"},{"id":"tech:trade_analysis","type":"Technique","label":"交易 / 市场数据分析","description":"获取价格、挂单与套利信号，辅助决策。"},{"id":"tech:build_optimization","type":"Technique","label":"构筑优化","description":"基于数值计算给出天赋、装备与技能组合建议。"},{"id":"tech:filter_generation","type":"Technique","label":"掉落过滤器生成","description":"按规则或数值生成/修改 loot filter。"},{"id":"tech:benchmark","type":"Technique","label":"Agent 基准评测","description":"用离线任务与引擎校验衡量 Agent 执行能力，避免 LLM 自评。"},{"id":"tech:kb_retrieval","type":"Technique","label":"知识库检索 (RAG)","description":"把 Wiki/数据库文本作为检索语料注入 Agent，降低幻觉。"},{"id":"tech:browser_automation","type":"Technique","label":"浏览器自动化","description":"通过 Chrome DevTools Protocol 等驱动真实浏览器完成网页端操作。"},{"id":"tech:log_parsing","type":"Technique","label":"客户端日志解析","description":"读取 Client.txt 等日志获得区域、事件信息。"},{"id":"tech:vision_llm","type":"Technique","label":"视觉语言模型决策","description":"用具备视觉能力的 LLM 直接看截图并决定操作；在 PoE2 生态中未发现成熟实现。"},{"id":"tech:rl","type":"Gap","label":"强化学习（缺口）","description":"GitHub 搜索 'poe2 reinforcement learning' 结果为 0，未发现 PoE2 RL 项目。"},{"id":"plat:exileapi","type":"Platform","label":"ExileApi / PoeHUD","description":"C# 内存读取与 overlay 插件框架，PoE bot 插件的主要基座。"},{"id":"plat:dreampoebot","type":"Platform","label":"DreamPoeBot 2","description":"商业级 PoE 自动化 bot 框架，MP2-Bot 在其上做模块化插件。"},{"id":"plat:pob2","type":"Platform","label":"Path of Building 2 (LuaJIT)","description":"离线构筑计算引擎，可 headless 调用。"},{"id":"plat:poe_ninja","type":"Platform","label":"poe.ninja API","description":"通货与物品价格数据源。"},{"id":"plat:poe2scout","type":"Platform","label":"POE2Scout API","description":"PoE2 通货交易与市场情报 API。"},{"id":"plat:poedb_wiki","type":"Platform","label":"PoEDB / PoE Wiki","description":"游戏机制与物品数据库/百科，Agent 的事实来源。"},{"id":"plat:filterblade","type":"Platform","label":"FilterBlade","description":"在线掉落过滤器编辑平台。"},{"id":"plat:client_txt","type":"Platform","label":"Client.txt","description":"PoE 客户端日志文件，记录区域与事件。"},{"id":"plat:cdp","type":"Platform","label":"Chrome DevTools Protocol","description":"浏览器自动化控制协议。"},{"id":"plat:mcp_client","type":"Platform","label":"MCP 客户端","description":"Claude Code、Cursor、Codex、OpenCode 等支持 MCP 的 AI 客户端。"},{"id":"plat:trade2","type":"Platform","label":"官方 Trade2 API","description":"PoE2 官方交易搜索接口。"},{"id":"data:prices","type":"DataSource","label":"通货 / 物品价格","description":"来自 poe.ninja、POE2Scout 或官方交易站的实时价格。"},{"id":"data:builds","type":"DataSource","label":"PoB 构筑数据","description":"Path of Building 的构筑文件与计算结果。"},{"id":"data:filter_rules","type":"DataSource","label":"过滤器规则","description":"掉落过滤器的颜色、音效、显示与隐藏规则。"},{"id":"data:layout_video","type":"DataSource","label":"地图布局录像","description":"玩家探索时录制的区域画面与地图截图。"},{"id":"data:client_logs","type":"DataSource","label":"客户端日志","description":"Client.txt 中的区域与事件记录。"},{"id":"data:wiki_corpus","type":"DataSource","label":"Wiki 文本语料","description":"poewiki 的 Markdown 镜像等检索语料。"},{"id":"data:trade_listings","type":"DataSource","label":"交易挂单","description":"官方或第三方交易市场的在售条目。"},{"id":"model:llm","type":"Model","label":"通用 LLM","description":"Claude、GPT、DeepSeek 等文本模型，承担规划与工具调用。"},{"id":"model:vlm","type":"Model","label":"视觉语言模型","description":"具备图像理解能力的模型，可看截图做决策；在本生态中应用证据不足。"}],"edges":[{"source":"repo:franciscobarrios/ExileVision","target":"game:poe2","relation":"targets"},{"source":"repo:franciscobarrios/ExileVision","target":"tech:cv","relation":"claims","evidence":"仓库描述与 topic 'vision' 声称 CV，但 README 未展示视觉实现"},{"source":"repo:franciscobarrios/ExileVision","target":"tech:screen_capture","relation":"claims"},{"source":"repo:franciscobarrios/ExileVision","target":"plat:poe_ninja","relation":"uses","evidence":"README：Pulls real-time market data from poe.ninja API"},{"source":"repo:franciscobarrios/ExileVision","target":"data:prices","relation":"consumes"},{"source":"repo:Alzucard/poe2-layout-detection","target":"game:poe2","relation":"targets"},{"source":"repo:Alzucard/poe2-layout-detection","target":"tech:layout_detection","relation":"implements"},{"source":"repo:Alzucard/poe2-layout-detection","target":"tech:ocr","relation":"uses","evidence":"离线对录像做 OCR，不在实时游戏中运行"},{"source":"repo:Alzucard/poe2-layout-detection","target":"tech:log_parsing","relation":"uses","evidence":"reads the game's own log file (Client.txt)"},{"source":"repo:Alzucard/poe2-layout-detection","target":"tech:screen_capture","relation":"uses","evidence":"Records the screen while playing"},{"source":"repo:Alzucard/poe2-layout-detection","target":"plat:client_txt","relation":"uses"},{"source":"repo:Alzucard/poe2-layout-detection","target":"data:layout_video","relation":"produces"},{"source":"repo:Alzucard/poe2-layout-detection","target":"data:client_logs","relation":"consumes"},{"source":"repo:Denzeriko/RuneHelper","target":"game:poe2","relation":"targets"},{"source":"repo:Denzeriko/RuneHelper","target":"tech:ocr","relation":"implements","evidence":"reads the screen with OCR in 9 client languages"},{"source":"repo:Denzeriko/RuneHelper","target":"tech:screen_capture","relation":"uses"},{"source":"repo:Denzeriko/RuneHelper","target":"data:prices","relation":"consumes"},{"source":"repo:nokranger/poe-price-check","target":"game:poe2","relation":"targets"},{"source":"repo:nokranger/poe-price-check","target":"tech:ocr","relation":"implements"},{"source":"repo:nokranger/poe-price-check","target":"plat:poe_ninja","relation":"uses"},{"source":"repo:nokranger/poe-price-check","target":"data:prices","relation":"consumes"},{"source":"repo:FuzzySideUp/PoEPriceCheck","target":"game:poe2","relation":"targets"},{"source":"repo:FuzzySideUp/PoEPriceCheck","target":"tech:ocr","relation":"implements","evidence":"reads tooltips with on-screen OCR"},{"source":"repo:FuzzySideUp/PoEPriceCheck","target":"plat:poe_ninja","relation":"uses"},{"source":"repo:FuzzySideUp/PoEPriceCheck","target":"data:prices","relation":"consumes"},{"source":"repo:tachikoma-av/poe_bot","target":"game:poe2","relation":"targets"},{"source":"repo:tachikoma-av/poe_bot","target":"tech:input_automation","relation":"implements","evidence":"README：used to bot maps in poe1, adapted for poe2"},{"source":"repo:tachikoma-av/poe_bot","target":"tech:pathfinding","relation":"implements","evidence":"README 待办：Mapper / QuestArea / map device 逻辑"},{"source":"repo:tachikoma-av/poe_bot","target":"tech:memory_reading","relation":"uses","evidence":"README 提到 HUD 插件与 refreshInstanceData 线程"},{"source":"repo:AlphaCaster/FollowLad","target":"game:poe2","relation":"targets"},{"source":"repo:AlphaCaster/FollowLad","target":"plat:exileapi","relation":"depends_on","evidence":"README：ExileApi2 Follow Bot"},{"source":"repo:AlphaCaster/FollowLad","target":"tech:input_automation","relation":"implements"},{"source":"repo:AlphaCaster/FollowLad","target":"tech:pathfinding","relation":"implements","evidence":"Follow a target character; IdleDistance 控制移动"},{"source":"repo:MMMJR/MP2-Bot-DPB-POE2-","target":"game:poe2","relation":"targets"},{"source":"repo:MMMJR/MP2-Bot-DPB-POE2-","target":"plat:dreampoebot","relation":"depends_on"},{"source":"repo:MMMJR/MP2-Bot-DPB-POE2-","target":"tech:input_automation","relation":"implements"},{"source":"repo:Qvin0000/ExileApi","target":"game:poe2","relation":"targets","evidence":"源自 PoE1，PoE2 适配需由插件层实现"},{"source":"repo:Qvin0000/ExileApi","target":"tech:memory_reading","relation":"implements","evidence":"Read memory like structs"},{"source":"repo:Qvin0000/ExileApi","target":"tech:input_automation","relation":"enables","evidence":"插件生态提供 input/渲染能力"},{"source":"repo:lifan-builds/poe2brain","target":"game:poe2","relation":"targets"},{"source":"repo:lifan-builds/poe2brain","target":"tech:llm_planning","relation":"enables"},{"source":"repo:lifan-builds/poe2brain","target":"tech:mcp","relation":"implements","evidence":"MCP + CLI 61 Tools (1:1)"},{"source":"repo:lifan-builds/poe2brain","target":"tech:pob_calc","relation":"implements","evidence":"headless LuaJIT PoB2 dewatering"},{"source":"repo:lifan-builds/poe2brain","target":"tech:trade_analysis","relation":"implements","evidence":"Trade2 upgrades"},{"source":"repo:lifan-builds/poe2brain","target":"tech:build_optimization","relation":"implements","evidence":"353 sleeper builds"},{"source":"repo:lifan-builds/poe2brain","target":"tech:filter_generation","relation":"implements","evidence":"2AM filters"},{"source":"repo:lifan-builds/poe2brain","target":"plat:pob2","relation":"depends_on"},{"source":"repo:lifan-builds/poe2brain","target":"plat:trade2","relation":"uses"},{"source":"repo:lifan-builds/poe2brain","target":"plat:mcp_client","relation":"integrates"},{"source":"repo:lifan-builds/poe2brain","target":"data:builds","relation":"consumes"},{"source":"repo:lifan-builds/poe2brain","target":"data:trade_listings","relation":"consumes"},{"source":"repo:lifan-builds/poe2brain","target":"data:filter_rules","relation":"produces"},{"source":"repo:lifan-builds/poe-bench","target":"game:poe2","relation":"targets"},{"source":"repo:lifan-builds/poe-bench","target":"tech:benchmark","relation":"implements","evidence":"Terminal-Bench-style execution benchmark"},{"source":"repo:lifan-builds/poe-bench","target":"tech:pob_calc","relation":"uses","evidence":"engine-verified via headless LuaJIT PoB2"},{"source":"repo:lifan-builds/poe-bench","target":"tech:filter_generation","relation":"uses","evidence":"FilterValidator 参与评分"},{"source":"repo:lifan-builds/poe-bench","target":"plat:pob2","relation":"depends_on"},{"source":"repo:lifan-builds/poe-bench","target":"repo:lifan-builds/poe2brain","relation":"evaluates","evidence":"tasks use poe2brain"},{"source":"repo:exilemoulei/pob4agents","target":"game:poe2","relation":"targets"},{"source":"repo:exilemoulei/pob4agents","target":"tech:llm_planning","relation":"enables"},{"source":"repo:exilemoulei/pob4agents","target":"tech:pob_calc","relation":"implements","evidence":"run real PoB calcs"},{"source":"repo:exilemoulei/pob4agents","target":"tech:trade_analysis","relation":"implements","evidence":"search trade & crafting"},{"source":"repo:exilemoulei/pob4agents","target":"tech:build_optimization","relation":"implements"},{"source":"repo:exilemoulei/pob4agents","target":"tech:kb_retrieval","relation":"uses","evidence":"check PoEDB/Wiki"},{"source":"repo:exilemoulei/pob4agents","target":"plat:pob2","relation":"depends_on"},{"source":"repo:exilemoulei/pob4agents","target":"plat:poedb_wiki","relation":"uses"},{"source":"repo:exilemoulei/pob4agents","target":"plat:mcp_client","relation":"integrates"},{"source":"repo:exilemoulei/pob4agents","target":"data:builds","relation":"consumes"},{"source":"repo:exilemoulei/pob4agents","target":"data:trade_listings","relation":"consumes"},{"source":"repo:exilemoulei/pob4agents","target":"data:wiki_corpus","relation":"consumes"},{"source":"repo:vanzan01/poe2scout-mcp","target":"game:poe2","relation":"targets"},{"source":"repo:vanzan01/poe2scout-mcp","target":"tech:mcp","relation":"implements","evidence":"11 specialized tools via JSON-RPC 2.0"},{"source":"repo:vanzan01/poe2scout-mcp","target":"tech:trade_analysis","relation":"implements"},{"source":"repo:vanzan01/poe2scout-mcp","target":"plat:poe2scout","relation":"depends_on"},{"source":"repo:vanzan01/poe2scout-mcp","target":"plat:mcp_client","relation":"integrates"},{"source":"repo:vanzan01/poe2scout-mcp","target":"data:prices","relation":"consumes"},{"source":"repo:vanzan01/poe2scout-mcp","target":"data:trade_listings","relation":"consumes"},{"source":"repo:bibilabu-bot/poe2-agent-tools","target":"game:poe2","relation":"targets"},{"source":"repo:bibilabu-bot/poe2-agent-tools","target":"tech:llm_planning","relation":"implements","evidence":"智能体基础循环使用 LangGraph"},{"source":"repo:bibilabu-bot/poe2-agent-tools","target":"tech:kb_retrieval","relation":"implements"},{"source":"repo:bibilabu-bot/poe2-agent-tools","target":"tech:build_optimization","relation":"implements"},{"source":"repo:bibilabu-bot/poe2-agent-tools","target":"plat:poedb_wiki","relation":"uses"},{"source":"repo:bibilabu-bot/poe2-agent-tools","target":"plat:pob2","relation":"uses","evidence":"从 PoE2DB、PoB2 与官方数据生成珠宝规则"},{"source":"repo:bibilabu-bot/poe2-agent-tools","target":"data:builds","relation":"consumes"},{"source":"repo:bibilabu-bot/poe2-agent-tools","target":"data:wiki_corpus","relation":"consumes"},{"source":"repo:GafGafGaf5612/filterblade-mcp","target":"game:poe2","relation":"targets"},{"source":"repo:GafGafGaf5612/filterblade-mcp","target":"tech:mcp","relation":"implements"},{"source":"repo:GafGafGaf5612/filterblade-mcp","target":"tech:filter_generation","relation":"implements"},{"source":"repo:GafGafGaf5612/filterblade-mcp","target":"tech:browser_automation","relation":"implements","evidence":"in a live browser; topics 含 chrome-devtools"},{"source":"repo:GafGafGaf5612/filterblade-mcp","target":"plat:filterblade","relation":"depends_on"},{"source":"repo:GafGafGaf5612/filterblade-mcp","target":"plat:cdp","relation":"uses"},{"source":"repo:GafGafGaf5612/filterblade-mcp","target":"plat:mcp_client","relation":"integrates"},{"source":"repo:GafGafGaf5612/filterblade-mcp","target":"data:filter_rules","relation":"produces"},{"source":"repo:avdergh/poe2-exile-architect","target":"game:poe2","relation":"targets"},{"source":"repo:avdergh/poe2-exile-architect","target":"tech:llm_planning","relation":"enables"},{"source":"repo:avdergh/poe2-exile-architect","target":"tech:mcp","relation":"implements"},{"source":"repo:avdergh/poe2-exile-architect","target":"tech:pob_calc","relation":"uses"},{"source":"repo:avdergh/poe2-exile-architect","target":"tech:kb_retrieval","relation":"implements"},{"source":"repo:avdergh/poe2-exile-architect","target":"plat:pob2","relation":"depends_on"},{"source":"repo:avdergh/poe2-exile-architect","target":"plat:mcp_client","relation":"integrates"},{"source":"repo:avdergh/poe2-exile-architect","target":"data:builds","relation":"consumes"},{"source":"repo:PathOfBuildingCommunity/PathOfBuilding-PoE2","target":"game:poe2","relation":"targets"},{"source":"repo:PathOfBuildingCommunity/PathOfBuilding-PoE2","target":"tech:pob_calc","relation":"provides"},{"source":"repo:PathOfBuildingCommunity/PathOfBuilding-PoE2","target":"plat:pob2","relation":"provides"},{"source":"repo:PathOfBuildingCommunity/PathOfBuilding-PoE2","target":"data:builds","relation":"produces"},{"source":"repo:PonyWarrior/poewiki-md","target":"game:poe2","relation":"targets"},{"source":"repo:PonyWarrior/poewiki-md","target":"tech:kb_retrieval","relation":"enables"},{"source":"repo:PonyWarrior/poewiki-md","target":"plat:poedb_wiki","relation":"mirrors"},{"source":"repo:PonyWarrior/poewiki-md","target":"data:wiki_corpus","relation":"produces"},{"source":"repo:NeverSinkDev/NeverSink-Filter-for-PoE2","target":"game:poe2","relation":"targets"},{"source":"repo:NeverSinkDev/NeverSink-Filter-for-PoE2","target":"tech:filter_generation","relation":"provides_rules"},{"source":"repo:NeverSinkDev/NeverSink-Filter-for-PoE2","target":"data:filter_rules","relation":"produces"},{"source":"repo:Kyusung4698/PoE-Overlay","target":"game:poe2","relation":"targets"},{"source":"repo:Kyusung4698/PoE-Overlay","target":"tech:trade_analysis","relation":"implements","evidence":"Instant ML estimates"},{"source":"repo:Kyusung4698/PoE-Overlay","target":"plat:poe_ninja","relation":"uses"},{"source":"repo:Kyusung4698/PoE-Overlay","target":"data:prices","relation":"consumes"},{"source":"repo:Kyusung4698/PoE-Overlay","target":"data:trade_listings","relation":"consumes"},{"source":"tech:cv","target":"tech:screen_capture","relation":"depends_on"},{"source":"tech:ocr","target":"tech:screen_capture","relation":"depends_on"},{"source":"tech:layout_detection","target":"tech:cv","relation":"depends_on"},{"source":"tech:pathfinding","target":"tech:input_automation","relation":"drives"},{"source":"tech:llm_planning","target":"model:llm","relation":"depends_on"},{"source":"tech:vision_llm","target":"model:vlm","relation":"depends_on"},{"source":"tech:llm_planning","target":"tech:mcp","relation":"uses"},{"source":"tech:build_optimization","target":"tech:pob_calc","relation":"depends_on"},{"source":"tech:benchmark","target":"tech:pob_calc","relation":"uses"},{"source":"tech:kb_retrieval","target":"data:wiki_corpus","relation":"consumes"},{"source":"tech:trade_analysis","target":"data:prices","relation":"consumes"},{"source":"tech:trade_analysis","target":"data:trade_listings","relation":"consumes"},{"source":"tech:filter_generation","target":"data:filter_rules","relation":"produces"},{"source":"tech:vision_llm","target":"tech:input_automation","relation":"would_drive","evidence":"端到端视觉玩游戏需要的闭环；PoE2 生态暂无实现"},{"source":"tech:rl","target":"tech:input_automation","relation":"would_drive","evidence":"缺口：未检索到 PoE2 强化学习项目"}]};
+
+const TYPE_META = {
+  Repository:{color:'#4f8cff', label:'仓库'},
+  Technique:{color:'#22c55e', label:'技术'},
+  Platform:{color:'#f59e0b', label:'平台/框架'},
+  DataSource:{color:'#a78bfa', label:'数据源'},
+  Model:{color:'#f43f5e', label:'模型'},
+  Game:{color:'#eab308', label:'游戏'},
+  Gap:{color:'#64748b', label:'缺口'}
+};
+
+const canvas = document.getElementById('graph');
+const ctx = canvas.getContext('2d');
+const wrap = document.getElementById('canvasWrap');
+const tooltip = document.getElementById('tooltip');
+const detailsEl = document.getElementById('details');
+const searchEl = document.getElementById('search');
+const statsEl = document.getElementById('stats');
+const legendEl = document.getElementById('legend');
+const caveatsEl = document.getElementById('caveats');
+
+let W = 0, H = 0, dpr = Math.min(window.devicePixelRatio || 1, 2);
+const view = {tx:0, ty:0, scale:1};
+let nodes = [], edges = [], nodeById = new Map(), adj = new Map();
+let hovered = null, selected = null, dragNode = null, panning = false;
+let last = {x:0, y:0}, moved = false;
+let physics = true;
+const activeTypes = new Set(Object.keys(TYPE_META));
+let query = '';
+
+function resize(){
+  const r = wrap.getBoundingClientRect();
+  W = r.width; H = r.height;
+  canvas.width = Math.round(W * dpr);
+  canvas.height = Math.round(H * dpr);
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+}
+new ResizeObserver(resize).observe(wrap);
+
+function buildGraph(){
+  nodes = GRAPH.nodes.map((n, i) => {
+    const a = (i / GRAPH.nodes.length) * Math.PI * 2;
+    const rad = 180 + (i % 5) * 55;
+    const isRepo = n.type === 'Repository';
+    const r = n.type === 'Game' ? 17
+      : isRepo ? Math.max(5, Math.min(19, 4 + Math.sqrt(n.stars || 0) * 0.32))
+      : n.type === 'Platform' ? 7 : 5.5;
+    return {
+      ...n, idx:i,
+      x: Math.cos(a) * rad + (Math.random() - .5) * 40,
+      y: Math.sin(a) * rad + (Math.random() - .5) * 40,
+      vx:0, vy:0, r,
+      color: (TYPE_META[n.type] || {}).color || '#888'
+    };
+  });
+  nodeById = new Map(nodes.map(n => [n.id, n]));
+  edges = GRAPH.edges.map(e => ({...e, s: nodeById.get(e.source), t: nodeById.get(e.target)}))
+    .filter(e => e.s && e.t);
+  adj = new Map(nodes.map(n => [n.id, []]));
+  edges.forEach(e => {
+    adj.get(e.source).push({node:e.t, rel:e.relation, evidence:e.evidence, dir:'out'});
+    adj.get(e.target).push({node:e.s, rel:e.relation, evidence:e.evidence, dir:'in'});
+  });
+}
+
+function fmt(n){ return n >= 1000 ? (n/1000).toFixed(1).replace('.0','') + 'k' : String(n); }
+
+function renderStats(){
+  const repos = nodes.filter(n => n.type === 'Repository').length;
+  const stars = nodes.reduce((s, n) => s + (n.stars || 0), 0);
+  statsEl.innerHTML = '';
+  [['仓库', repos], ['节点', nodes.length], ['关系', edges.length], ['Stars', fmt(stars)]].forEach(([k,v]) => {
+    const d = document.createElement('div'); d.className = 'stat';
+    d.innerHTML = '<b>' + v + '</b><span>' + k + '</span>';
+    statsEl.appendChild(d);
+  });
+}
+
+function renderLegend(){
+  legendEl.innerHTML = '';
+  const counts = {};
+  nodes.forEach(n => counts[n.type] = (counts[n.type] || 0) + 1);
+  Object.entries(TYPE_META).forEach(([type, m]) => {
+    const label = document.createElement('label');
+    const cb = document.createElement('input');
+    cb.type = 'checkbox'; cb.checked = true;
+    cb.addEventListener('change', () => {
+      if (cb.checked) activeTypes.add(type); else activeTypes.delete(type);
+      updateSearchDim();
+    });
+    const dot = document.createElement('span');
+    dot.className = 'dot'; dot.style.background = m.color;
+    const txt = document.createElement('span'); txt.textContent = m.label;
+    const cnt = document.createElement('span'); cnt.className = 'cnt'; cnt.textContent = counts[type] || 0;
+    label.append(cb, dot, txt, cnt);
+    legendEl.appendChild(label);
+  });
+}
+
+function renderCaveats(){
+  (GRAPH.meta.caveats || []).forEach(c => {
+    const li = document.createElement('li'); li.textContent = c; caveatsEl.appendChild(li);
+  });
+}
+
+function isVisible(n){
+  if (!activeTypes.has(n.type)) return false;
+  if (query && !(n.label + ' ' + (n.description || '') + ' ' + n.id).toLowerCase().includes(query)) return false;
+  return true;
+}
+function updateSearchDim(){
+  query = searchEl.value.trim().toLowerCase();
+}
+
+function step(){
+  if (!physics) return;
+  const N = nodes.length;
+  for (let i = 0; i < N; i++){
+    const a = nodes[i];
+    for (let j = i + 1; j < N; j++){
+      const b = nodes[j];
+      let dx = b.x - a.x, dy = b.y - a.y;
+      let d2 = dx*dx + dy*dy;
+      if (d2 < 1) { d2 = 1; dx = Math.random() - .5; dy = Math.random() - .5; }
+      if (d2 > 160000) continue;
+      const f = 2600 / d2;
+      const d = Math.sqrt(d2);
+      const fx = dx / d * f, fy = dy / d * f;
+      a.vx -= fx; a.vy -= fy;
+      b.vx += fx; b.vy += fy;
+    }
+  }
+  edges.forEach(e => {
+    let dx = e.t.x - e.s.x, dy = e.t.y - e.s.y;
+    const d = Math.hypot(dx, dy) || 1;
+    const desired = (e.s.r + e.t.r) + 78;
+    const f = (d - desired) * 0.012;
+    const fx = dx / d * f, fy = dy / d * f;
+    e.s.vx += fx; e.s.vy += fy;
+    e.t.vx -= fx; e.t.vy -= fy;
+  });
+  nodes.forEach(n => {
+    n.vx -= n.x * 0.0022; n.vy -= n.y * 0.0022;
+    if (n === dragNode) { n.vx = 0; n.vy = 0; return; }
+    n.vx *= 0.86; n.vy *= 0.86;
+    const sp = Math.hypot(n.vx, n.vy);
+    if (sp > 12) { n.vx = n.vx / sp * 12; n.vy = n.vy / sp * 12; }
+    n.x += n.vx; n.y += n.vy;
+  });
+}
+
+function toWorld(sx, sy){
+  return {x:(sx - W/2 - view.tx) / view.scale, y:(sy - H/2 - view.ty) / view.scale};
+}
+function toScreen(n){
+  return {x:n.x * view.scale + W/2 + view.tx, y:n.y * view.scale + H/2 + view.ty};
+}
+function hitTest(sx, sy){
+  let best = null, bd = 1e9;
+  for (const n of nodes){
+    if (!activeTypes.has(n.type)) continue;
+    const p = toScreen(n);
+    const d = Math.hypot(p.x - sx, p.y - sy);
+    const rr = Math.max(10, n.r * view.scale + 5);
+    if (d < rr && d < bd){ bd = d; best = n; }
+  }
+  return best;
+}
+
+function draw(){
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+
+  // subtle grid
+  ctx.save();
+  ctx.strokeStyle = 'rgba(60,84,120,.10)'; ctx.lineWidth = 1;
+  for (let x = view.tx % 60; x < W; x += 60){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+  for (let y = view.ty % 60; y < H; y += 60){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+  ctx.restore();
+
+  const focus = selected || hovered;
+  const focusSet = new Set();
+  if (focus){
+    focusSet.add(focus.id);
+    (adj.get(focus.id) || []).forEach(a => focusSet.add(a.node.id));
+  }
+
+  // edges
+  edges.forEach(e => {
+    const visS = isVisible(e.s), visT = isVisible(e.t);
+    if (!visS || !visT) return;
+    const p1 = toScreen(e.s), p2 = toScreen(e.t);
+    const active = focus && (e.source === focus.id || e.target === focus.id);
+    ctx.beginPath();
+    ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y);
+    ctx.strokeStyle = active ? 'rgba(120,170,255,.85)' : 'rgba(90,115,150,.16)';
+    ctx.lineWidth = active ? 1.8 : 1;
+    ctx.stroke();
+    if (active){
+      const ang = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+      const rr = e.t.r * view.scale + 3;
+      const ax = p2.x - Math.cos(ang) * rr, ay = p2.y - Math.sin(ang) * rr;
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(ax - Math.cos(ang - .4) * 6, ay - Math.sin(ang - .4) * 6);
+      ctx.lineTo(ax - Math.cos(ang + .4) * 6, ay - Math.sin(ang + .4) * 6);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(120,170,255,.85)';
+      ctx.fill();
+    }
+  });
+
+  // nodes
+  nodes.forEach(n => {
+    if (!activeTypes.has(n.type)) return;
+    const p = toScreen(n);
+    if (p.x < -60 || p.x > W + 60 || p.y < -60 || p.y > H + 60) return;
+    const dim = !isVisible(n);
+    const isFocus = focus && focus.id === n.id;
+    const nearFocus = focusSet.has(n.id);
+    const r = n.r * Math.max(.75, Math.min(1.6, view.scale));
+    ctx.globalAlpha = dim ? 0.10 : (focus && !nearFocus ? 0.28 : 1);
+
+    if (isFocus || n.type === 'Game'){
+      ctx.beginPath(); ctx.arc(p.x, p.y, r + 6, 0, Math.PI*2);
+      ctx.fillStyle = n.color + '22'; ctx.fill();
+    }
+    ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI*2);
+    ctx.fillStyle = n.color; ctx.fill();
+    ctx.lineWidth = isFocus ? 2.2 : 1;
+    ctx.strokeStyle = isFocus ? '#fff' : 'rgba(8,12,20,.75)';
+    ctx.stroke();
+
+    const showLabel = n.type === 'Repository' || n.type === 'Game' || isFocus || (n.type === 'Gap') || view.scale > 1.5;
+    if (showLabel && !dim){
+      ctx.font = (n.type === 'Repository' ? '600 ' : '') + (n.type === 'Game' ? '13px' : '11px') + ' -apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      const label = n.label.length > 26 ? n.label.slice(0, 25) + '…' : n.label;
+      const y = p.y + r + 5;
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(9,13,21,.92)';
+      ctx.strokeText(label, p.x, y);
+      ctx.fillStyle = isFocus ? '#fff' : '#c9d6e8';
+      ctx.fillText(label, p.x, y);
+    }
+    ctx.globalAlpha = 1;
+  });
+}
+
+function loop(){ step(); draw(); requestAnimationFrame(loop); }
+
+function relationHtml(e, other){
+  const t = nodeById.get(other);
+  const label = t ? t.label : other;
+  return '<div class="rel"><span class="tag">' + esc(e.rel) + '</span> → ' +
+    (t && t.url ? '<a href="' + esc(t.url) + '" target="_blank" rel="noopener">' + esc(label) + '</a>' : esc(label)) +
+    (e.evidence ? '<span class="ev">证据：' + esc(e.evidence) + '</span>' : '') + '</div>';
+}
+
+function selectNode(n){
+  selected = n;
+  if (!n){ detailsEl.innerHTML = '点击任意节点，查看它的技术关系与 README/API 证据。'; return; }
+  const m = TYPE_META[n.type] || {label:n.type, color:'#888'};
+  let html = '<h2>' + esc(n.label) + '</h2>';
+  html += '<span class="badge" style="background:' + m.color + '22;color:' + m.color + '">' + m.label + (n.category ? ' · ' + esc(n.category) : '') + '</span>';
+  if (n.type === 'Repository'){
+    html += '<div class="kv">' +
+      '<span class="k">Stars</span><span class="v">' + (n.stars ?? '-') + '</span>' +
+      '<span class="k">语言</span><span class="v">' + esc(n.language || '-') + '</span>' +
+      '<span class="k">许可证</span><span class="v">' + esc(n.license || '-') + '</span>' +
+      '<span class="k">更新</span><span class="v">' + esc(n.pushed || '-') + '</span>' +
+      '</div>';
+  }
+  if (n.description) html += '<p class="desc">' + esc(n.description) + '</p>';
+  if (n.evidence) html += '<p class="desc"><b>证据：</b>' + esc(n.evidence) + '</p>';
+  if (n.url) html += '<p class="desc"><a href="' + esc(n.url) + '" target="_blank" rel="noopener" style="color:#8fb7ff">打开仓库 ↗</a></p>';
+
+  const rels = adj.get(n.id) || [];
+  if (rels.length){
+    html += '<div class="rels"><h3>关系（' + rels.length + '）</h3>';
+    rels.forEach(a => {
+      html += relationHtml({rel:a.rel, evidence:a.evidence}, a.node.id);
+    });
+    html += '</div>';
+  }
+  detailsEl.innerHTML = html;
+  detailsEl.scrollTop = 0;
+}
+
+function esc(s){
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+// interactions
+canvas.addEventListener('pointerdown', e => {
+  const rect = canvas.getBoundingClientRect();
+  const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+  const n = hitTest(sx, sy);
+  moved = false;
+  last = {x:sx, y:sy};
+  if (n){
+    dragNode = n; selected = n; selectNode(n);
+    try { canvas.setPointerCapture(e.pointerId); } catch(_){}
+  } else {
+    panning = true; canvas.classList.add('dragging');
+  }
+});
+
+canvas.addEventListener('pointermove', e => {
+  const rect = canvas.getBoundingClientRect();
+  const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+  if (dragNode){
+    const w = toWorld(sx, sy);
+    dragNode.x = w.x; dragNode.y = w.y;
+    dragNode.vx = 0; dragNode.vy = 0;
+    moved = true;
+  } else if (panning){
+    view.tx += sx - last.x; view.ty += sy - last.y;
+    last = {x:sx, y:sy}; moved = true;
+  } else {
+    hovered = hitTest(sx, sy);
+    if (hovered){
+      tooltip.textContent = hovered.label + ' · ' + (TYPE_META[hovered.type]||{}).label;
+      tooltip.style.left = Math.min(W - 10, sx + 14) + 'px';
+      tooltip.style.top = Math.max(6, sy - 30) + 'px';
+      tooltip.style.opacity = 1;
+      canvas.style.cursor = 'pointer';
+    } else {
+      tooltip.style.opacity = 0;
+      canvas.style.cursor = 'grab';
+    }
+  }
+});
+
+function endDrag(){
+  dragNode = null; panning = false; canvas.classList.remove('dragging');
+}
+canvas.addEventListener('pointerup', endDrag);
+canvas.addEventListener('pointercancel', endDrag);
+canvas.addEventListener('pointerleave', e => { tooltip.style.opacity = 0; });
+
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+  const w = toWorld(sx, sy);
+  const factor = Math.pow(1.0016, -e.deltaY);
+  const ns = Math.max(0.25, Math.min(3.2, view.scale * factor));
+  view.scale = ns;
+  view.tx = sx - W/2 - w.x * ns;
+  view.ty = sy - H/2 - w.y * ns;
+}, {passive:false});
+
+searchEl.addEventListener('input', updateSearchDim);
+
+document.getElementById('reset').addEventListener('click', () => {
+  view.tx = 0; view.ty = 0; view.scale = 1;
+});
+document.getElementById('togglePhysics').addEventListener('click', e => {
+  physics = !physics;
+  e.target.textContent = physics ? '暂停布局' : '继续布局';
+});
+
+// init
+buildGraph();
+resize();
+renderStats();
+renderLegend();
+renderCaveats();
+selectNode(null);
+loop();
+</script>
+</body>
+</html>
