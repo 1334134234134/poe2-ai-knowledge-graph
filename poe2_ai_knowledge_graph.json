@@ -4,7 +4,7 @@
     "generated_at": "2026-12-10",
     "scope": "公开 GitHub 上的 PoE2 视觉算法、OCR、布局检测与 Agent 工具生态（已移除脚本与内存读取方案）",
     "source_account": "1334134234134（认证后核实：public_repos=0，owned repos=0，orgs=0，gists=0，starred=0）",
-    "method": "GitHub REST API 检索 + 仓库元数据 + README 阅读；检索词：poe2 / poe2 vision / poe2 ocr / poe2 bot / poe2 reinforcement learning / poe2 computer vision / path of exile ai agent / ExileApi；2026-12-10 按用户要求移除脚本/内存读取类节点，补充视觉算法方案节点",
+    "method": "GitHub REST API 检索 + 仓库元数据 + README 阅读；检索词：poe2 / poe2 vision / poe2 ocr / poe2 bot / poe2 reinforcement learning / poe2 computer vision / path of exile ai agent / ExileApi；2026-12-10 按用户要求移除脚本/内存读取类节点，补充视觉算法方案节点；2026-12-11 增加低画质数据增强节点",
     "search_totals": {
       "poe2": 2349,
       "poe2 vision": 1,
@@ -20,7 +20,7 @@
     "caveats": [
       "目标账号 1334134234134 经授权后仍为 0 仓库（含私有），本图谱基于公开 GitHub 生态，而非该账号内容。",
       "已按用户要求移除 4 个脚本/内存读取类仓库（poe_bot、FollowLad、MP2-Bot、ExileApi）及 memory reading / input automation / pathfinding 节点，相关边一并删除。",
-      "新增的 12 个视觉算法节点为方案性参考（Tesla 式视觉栈在等距视角下的降维映射），截至 2026-12-10 未发现对应的 PoE2 开源实现。",
+      "视觉算法节点（含低画质数据增强，共 13 个）为方案性参考（Tesla 式视觉栈在等距视角下的降维映射），截至 2026-12-10 未发现对应的 PoE2 开源实现。",
       "ExileVision 的仓库描述称 computer vision overlay，但默认分支 README 实际描述的是基于 poe.ninja 的通货追踪工具，CV 能力未在 README 中得到证实。",
       "poe2-layout-detection 仍读取 Client.txt，并非严格纯视觉；保留该节点以反映现有实现。",
       "未检索到 PoE2 强化学习项目（total_count=0）；纯视觉闭环仍缺数据与仿真器。",
@@ -1068,6 +1068,95 @@
         "微调：少量新数据做 LoRA 或最后一层微调，混入旧数据防止遗忘。",
         "监控：按客户端版本记录离线回放指标，跌破阈值触发再训练。"
       ]
+    },
+    {
+      "id": "alg:low_quality_augmentation",
+      "type": "VisionAlgorithm",
+      "label": "低画质数据增强",
+      "description": "针对低画质、低特效、高帧率与超分场景的数据增强与配对采集策略，降低跨配置域漂移。方案性节点，无 PoE2 开源实现证据。",
+      "status": "proposed",
+      "plan": [
+        "配对采集：同场景低/中/高画质各录一遍，时间轴对齐，共享标注。",
+        "增强管线：Albumentations/torchvision 组合几何、颜色、模糊、压缩、特效与时序退化。",
+        "分配置训练：低画质样本占 20–30%，课程式逐步加强退化。",
+        "分层评测：按画质档、分辨率、UI 缩放、DLSS 开关切片统计 mAP/mIoU。",
+        "调参门禁：任一配置掉点超阈值即回退增强强度或补采真实低画质数据。"
+      ],
+      "aug_plan": [
+        {
+          "title": "目标与漂移来源",
+          "items": [
+            "目标：低画质/低特效/高帧率下，检测 mAP 下降 ≤5%、分割 mIoU 下降 ≤8%，且不改变标签语义。",
+            "漂移来源：阴影与全局光照关闭、特效质量降低、纹理简化、抗锯齿与后处理差异。",
+            "次要来源：分辨率、UI 缩放、宽屏视野、DLSS/FSR 鬼影、帧率变化。",
+            "增强只模拟“画面退化”，不模拟“规则变化”；新怪物/新 UI 仍需真实数据。"
+          ]
+        },
+        {
+          "title": "配对采集（数据侧增强）",
+          "items": [
+            "同一场景分别用低/中/高画质各录一遍，按时间轴对齐，形成 A/B/C 配对帧。",
+            "训练集中低画质帧占比不低于 20–30%，避免模型只见过高画质分布。",
+            "配对帧共享同一份标注，只对图像做退化，不重复标注。",
+            "每补丁补充 50–100 段低画质配对片段，覆盖新地图与新特效。"
+          ]
+        },
+        {
+          "title": "几何与分辨率增强",
+          "items": [
+            "随机缩放 0.75–1.25、随机裁剪、分辨率抖动 720p–1440p。",
+            "模拟 UI 缩放 100%/125% 与超宽屏 letterbox；保持坐标归一化一致。",
+            "禁用水平翻转：会破坏 Tab 地图方向与左右手 UI 语义。",
+            "小目标场景降低裁剪幅度，避免掉落物被裁掉导致标签丢失。"
+          ]
+        },
+        {
+          "title": "颜色与光照增强",
+          "items": [
+            "亮度、对比度、伽马、饱和度、色相随机扰动 ±10–20%。",
+            "模拟关闭阴影/全局光照：局部压暗或提亮、降低环境光对比。",
+            "色调映射与白平衡抖动，覆盖不同显卡/驱动/HDR 输出差异。",
+            "保护语义颜色：稀有度颜色、血条红色、毒性绿色不做大幅偏移。"
+          ]
+        },
+        {
+          "title": "纹理与画质退化",
+          "items": [
+            "高斯模糊 σ=0.5–2.0、降采样-上采样、锐化过冲，模拟低纹理与重建伪影。",
+            "JPEG 质量 40–90、码率压缩、块效应，模拟直播/录像二次压缩。",
+            "边缘平滑与纹理简化，模拟低画质下的“塑料感”地面与墙面。",
+            "随机组合退化强度，单帧最多叠加 2–3 种，避免分布过度失真。",
+            "退化后重新检查小目标可见性，低于 8px 的框转为 ignore。"
+          ]
+        },
+        {
+          "title": "特效与遮挡增强",
+          "items": [
+            "技能特效随机透明度 0–0.7、粒子/烟雾 overlay、随机遮挡块。",
+            "特效 dropout：随机移除部分特效层，模拟低特效档位。",
+            "保持血条、怪物轮廓、掉落图标可见，避免把标签本身遮没。",
+            "对分割任务同步生成 ignore mask，遮挡区域不参与损失。"
+          ]
+        },
+        {
+          "title": "时序、Upscaler 与帧率",
+          "items": [
+            "随机跳帧/插帧，按时间戳重采样到固定 30 Hz，避免帧数窗口错位。",
+            "模拟 DLSS/FSR 鬼影、边缘振铃与过度锐化，覆盖高帧率+超分场景。",
+            "加入运动模糊、轻微撕裂与曝光抖动，提升时序模型鲁棒性。",
+            "高帧率采集时保留原始时间戳，训练窗口按毫秒而非帧数切分。"
+          ]
+        },
+        {
+          "title": "课程、强度与评测",
+          "items": [
+            "课程学习：先干净数据收敛，再逐步提高退化强度，避免早期训练崩坏。",
+            "按配置分层验证：低/中/高画质、1080p/1440p、UI 缩放、DLSS 开关各一组。",
+            "增强强度按比例混合，高画质样本仍占 50% 以上，防止整体掉点。",
+            "门禁：任一配置 mAP 下降 >5% 或 mIoU 下降 >8%，阻断发布并复查增强配比。"
+          ]
+        }
+      ]
     }
   ],
   "edges": [
@@ -1795,6 +1884,31 @@
       "source": "alg:behavior_cloning",
       "target": "alg:visual_navigation",
       "relation": "feeds_actions_to"
+    },
+    {
+      "source": "alg:low_quality_augmentation",
+      "target": "alg:visual_backbone",
+      "relation": "augments"
+    },
+    {
+      "source": "alg:low_quality_augmentation",
+      "target": "alg:semantic_segmentation",
+      "relation": "augments"
+    },
+    {
+      "source": "alg:low_quality_augmentation",
+      "target": "alg:object_detection",
+      "relation": "augments"
+    },
+    {
+      "source": "alg:low_quality_augmentation",
+      "target": "alg:multi_object_tracking",
+      "relation": "augments"
+    },
+    {
+      "source": "alg:low_quality_augmentation",
+      "target": "alg:domain_adaptation",
+      "relation": "complements"
     }
   ]
 }
