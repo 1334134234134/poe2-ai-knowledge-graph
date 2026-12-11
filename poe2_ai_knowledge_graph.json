@@ -4,7 +4,7 @@
     "generated_at": "2026-12-10",
     "scope": "公开 GitHub 上的 PoE2 视觉算法、OCR、布局检测与 Agent 工具生态（已移除脚本与内存读取方案）",
     "source_account": "1334134234134（认证后核实：public_repos=0，owned repos=0，orgs=0，gists=0，starred=0）",
-    "method": "GitHub REST API 检索 + 仓库元数据 + README 阅读；检索词：poe2 / poe2 vision / poe2 ocr / poe2 bot / poe2 reinforcement learning / poe2 computer vision / path of exile ai agent / ExileApi；2026-12-10 按用户要求移除脚本/内存读取类节点，补充视觉算法方案节点；2026-12-11 增加低画质数据增强节点；2026-12-11 增加方案评估节点",
+    "method": "GitHub REST API 检索 + 仓库元数据 + README 阅读；检索词：poe2 / poe2 vision / poe2 ocr / poe2 bot / poe2 reinforcement learning / poe2 computer vision / path of exile ai agent / ExileApi；2026-12-10 按用户要求移除脚本/内存读取类节点，补充视觉算法方案节点；2026-12-11 增加低画质数据增强节点；2026-12-11 增加方案评估节点；2026-12-11 增加 P0 规范节点（状态契约、误差门控）",
     "search_totals": {
       "poe2": 2349,
       "poe2 vision": 1,
@@ -25,7 +25,8 @@
       "poe2-layout-detection 仍读取 Client.txt，并非严格纯视觉；保留该节点以反映现有实现。",
       "未检索到 PoE2 强化学习项目（total_count=0）；纯视觉闭环仍缺数据与仿真器。",
       "视觉算法节点的落地方案定位为离线/私服研究，不含线上自动输入、反检测或规避反作弊的内容。",
-      "方案评估节点为设计审查结论，评分与优化点基于文档，尚无实测数据支撑。"
+      "方案评估节点为设计审查结论，评分与优化点基于文档，尚无实测数据支撑。",
+      "P0 规范节点为设计规范，尚未落地为代码与实测；阈值需按实际校准结果标定。"
     ],
     "removed": {
       "repositories": [
@@ -1459,7 +1460,7 @@
       "id": "assessment:design_review",
       "type": "Assessment",
       "label": "方案评估",
-      "description": "对当前视觉感知施工图的设计评估：综合 5.5/10，设计完整度 7/10、落地可行性 3/10。含优点、缺陷、架构/数据/评测/工程优化点与 P0–P3 门禁。",
+      "description": "对当前视觉感知施工图的设计评估：综合 5.5/10，设计完整度 7/10、落地可行性 3/10。含优点、缺陷、优化点与 P0–P3 门禁；P0 的状态契约与误差门控已补充为独立规范节点。",
       "status": "review",
       "plan": [
         "按设计、数据、性能、评测、工程、合规六维打分，区分“设计合理”与“已验证”。",
@@ -1548,6 +1549,184 @@
             "P2：分割 + 2.5D 网格 + 跨画质验证。",
             "P3：策略层（BC/VLA），仅在感知指标与回放确定性达标后启动。",
             "门禁：任一配置 p95 回退 >10% 或精度下降超阈值，阻断发布。"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "spec:state_contract",
+      "type": "Spec",
+      "label": "统一状态契约",
+      "description": "P0 修复：为检测/分割/跟踪/OCR 定义唯一、版本化的状态信封与实体字段，统一归一化坐标、时间戳、类别枚举与校验规则。",
+      "status": "p0",
+      "plan": [
+        "冻结字段与枚举，产出 JSON Schema v1.0.0 与样例。",
+        "定义归一化坐标、时间戳与实体 ID 规则。",
+        "生产端接入：检测/分割/跟踪/OCR 统一序列化。",
+        "消费端接入：状态图/回放/策略只读契约。",
+        "CI 契约测试 + 影子模式灰度。"
+      ],
+      "spec_plan": [
+        {
+          "title": "目标与范围",
+          "items": [
+            "为检测、分割、跟踪、OCR 提供唯一的状态信封，替代各自为政的输出格式。",
+            "所有消费者（状态图、行为克隆、影子模式）只读这一份契约。",
+            "契约版本化，生产端与消费端解耦，允许滚动升级。",
+            "单帧序列化开销 <1 ms，实体上限 5,000。"
+          ]
+        },
+        {
+          "title": "顶层信封",
+          "items": [
+            "schema_version：语义化版本，如 \"1.0.0\"。",
+            "frame_id：单调递增整数；timestamp_ms：采集时刻毫秒时间戳。",
+            "source：分辨率、UI 缩放、补丁版本、语言、画质档。",
+            "quality：calibrated / degraded / dropped_frames，供上层判断可信度。",
+            "scene：场景类型（城镇/战斗/菜单/Boss）与 map_id。"
+          ]
+        },
+        {
+          "title": "实体字段",
+          "items": [
+            "id：全局唯一，格式 \"trk:<track_id>\" 或 \"det:<frame>:<idx>\"。",
+            "class：枚举值，未知一律 \"unknown\"，禁止空字符串。",
+            "bbox：归一化 [x, y, w, h]，原点左上，范围 [0,1]。",
+            "confidence：校准后的 [0,1]；track_id、age、state（alive/lost/stale）。",
+            "provenance：来源头（det/seg/ocr）与模型版本，便于归因。"
+          ]
+        },
+        {
+          "title": "坐标、单位与时间",
+          "items": [
+            "坐标统一归一化，禁止混用像素与归一化；像素仅用于调试字段。",
+            "bbox 使用 xywh；mask 使用 RLE 或 PNG 引用，不内联大数组。",
+            "timestamp_ms 单调不减；丢帧时保留原时间戳，不补零。",
+            "时序窗口按毫秒切分，不按帧数。"
+          ]
+        },
+        {
+          "title": "类别枚举",
+          "items": [
+            "怪物：monster_normal / magic / rare / unique；玩家：player。",
+            "物品：loot；交互：portal / npc / interactable。",
+            "未知：unknown；新增类别走注册表，不临时拼字符串。",
+            "类别与阈值解耦：门控阈值按类别配置，不写死在模型里。"
+          ]
+        },
+        {
+          "title": "校验规则",
+          "items": [
+            "用 JSON Schema 校验必填字段、类型、范围与枚举。",
+            "拒绝 NaN/Inf、越界 bbox、负时间戳；非法帧整帧丢弃并告警。",
+            "未知字段忽略而非报错，保证向前兼容。",
+            "契约测试进 CI：生产端样例必须通过消费端校验。"
+          ]
+        },
+        {
+          "title": "序列化与性能",
+          "items": [
+            "线上用 MessagePack/Protobuf，调试用 JSON；两者字段一致。",
+            "零拷贝传递 bbox 数组；mask 用引用，不重复序列化。",
+            "实体按 confidence 排序，超过 5,000 截断并标记 truncated。",
+            "序列化与校验合计 <1 ms，不进入感知延迟预算的关键路径。"
+          ]
+        },
+        {
+          "title": "版本与兼容",
+          "items": [
+            "semver：新增可选字段为 minor，删除/改语义为 major。",
+            "消费端必须忽略未知字段；生产端至少保留一个旧版本兼容期。",
+            "contract 目录存放 schema、样例与变更日志。",
+            "灰度：新版本先跑影子模式对比，再切换主链路。"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "spec:error_gating",
+      "type": "Spec",
+      "label": "误差门控",
+      "description": "P0 修复：基于校准置信度、类别阈值、时序一致性与跨头一致性的三级门控（accept/review/reject），阻断感知误差进入策略层。",
+      "status": "p0",
+      "plan": [
+        "按头做 temperature scaling，验收 ECE <0.05。",
+        "定义类别阈值与三级门控（accept/review/reject）。",
+        "加入时序与一致性门控，设置 TTL 与 stale 标记。",
+        "按画质/分辨率分层调参，报告 FAR/FRR。",
+        "灰度上线，拒绝率突增触发降级与告警。"
+      ],
+      "spec_plan": [
+        {
+          "title": "目标与指标",
+          "items": [
+            "目标：降低误接受（false accept），同时控制误拒绝（false reject）。",
+            "校准指标：ECE <0.05；门控指标：FAR、FRR、下游任务成功率。",
+            "门控不是“过滤低分”，而是按类别、时序与一致性做联合决策。",
+            "所有阈值按配置（画质/分辨率/补丁）分别标定。"
+          ]
+        },
+        {
+          "title": "置信度校准",
+          "items": [
+            "每个头单独做 temperature scaling，校准集与测试集按会话切分。",
+            "绘制可靠性图，检查过自信/欠自信；ECE 超标先校准再调阈值。",
+            "检测、分割、OCR 分别校准，不共用一个温度。",
+            "校准参数随模型版本冻结，变更需重新评估。"
+          ]
+        },
+        {
+          "title": "三级门控",
+          "items": [
+            "accept：confidence ≥ T_high，直接进入状态图。",
+            "review：T_low ≤ confidence < T_high，要求 2/3 帧一致或高分辨率复检。",
+            "reject：confidence < T_low，丢弃并记录，不进入上层。",
+            "加滞回：已接受轨迹的阈值比新轨迹低 0.05，避免闪烁。"
+          ]
+        },
+        {
+          "title": "类别阈值",
+          "items": [
+            "稀有/传奇怪物：召回优先，T_low 下调，允许 review 复检。",
+            "掉落物：精度优先，T_high 上调，避免误拾取。",
+            "NPC/传送门：高精度，误检代价高于漏检。",
+            "阈值按类别配置在 YAML，不写死在推理代码。"
+          ]
+        },
+        {
+          "title": "时序门控",
+          "items": [
+            "轨迹置信度 = 最近 N 帧加权均值，N=5，指数衰减。",
+            "新轨迹需连续 3 帧命中才 accept；单帧高分只进入 review。",
+            "丢失轨迹保留 TTL=0.5 s，标记 stale，不参与决策。",
+            "时序一致性可显著降低特效造成的瞬时误检。"
+          ]
+        },
+        {
+          "title": "一致性门控",
+          "items": [
+            "检测框与分割 mask 的 IoU <0.3 时降权，提示类别冲突。",
+            "检测框与 OCR 物品标签冲突时，以 OCR 文本为准并记录。",
+            "多帧 bbox 抖动超过阈值时降权，疑似特效或遮挡。",
+            "一致性分数作为额外特征输入门控，而非硬规则。"
+          ]
+        },
+        {
+          "title": "不确定性与降级",
+          "items": [
+            "分割输出 entropy，高熵区域标 unknown，导航按高代价处理。",
+            "门控拒绝后回退到上一可信状态，带 stale 标记与 TTL。",
+            "拒绝率突增（>20%）触发降级：降分辨率/降帧率/告警。",
+            "被门控的实体绝不进入策略层，避免误差放大。"
+          ]
+        },
+        {
+          "title": "调参与验收",
+          "items": [
+            "在验证集上按代价敏感目标调 T_low/T_high，而非单纯最大化 F1。",
+            "报告 FAR/FRR、ECE、下游成功率与 p95 延迟。",
+            "按画质/分辨率/幕分层评估，避免总体均值掩盖长尾。",
+            "门禁：FAR 上升 >2% 或下游成功率下降 >3% 阻断发布。"
           ]
         }
       ]
@@ -2348,6 +2527,61 @@
       "source": "assessment:design_review",
       "target": "repo:lifan-builds/poe-bench",
       "relation": "evaluates"
+    },
+    {
+      "source": "spec:state_contract",
+      "target": "alg:object_detection",
+      "relation": "consumes"
+    },
+    {
+      "source": "spec:state_contract",
+      "target": "alg:semantic_segmentation",
+      "relation": "consumes"
+    },
+    {
+      "source": "spec:state_contract",
+      "target": "alg:multi_object_tracking",
+      "relation": "consumes"
+    },
+    {
+      "source": "spec:state_contract",
+      "target": "tech:ocr",
+      "relation": "consumes"
+    },
+    {
+      "source": "spec:state_contract",
+      "target": "alg:behavior_cloning",
+      "relation": "feeds"
+    },
+    {
+      "source": "spec:error_gating",
+      "target": "alg:object_detection",
+      "relation": "gates"
+    },
+    {
+      "source": "spec:error_gating",
+      "target": "alg:semantic_segmentation",
+      "relation": "gates"
+    },
+    {
+      "source": "spec:error_gating",
+      "target": "alg:multi_object_tracking",
+      "relation": "gates"
+    },
+    {
+      "source": "spec:error_gating",
+      "target": "spec:state_contract",
+      "relation": "filters"
+    },
+    {
+      "source": "assessment:design_review",
+      "target": "spec:state_contract",
+      "relation": "tracks"
+    },
+    {
+      "source": "assessment:design_review",
+      "target": "spec:error_gating",
+      "relation": "tracks"
     }
   ]
 }
