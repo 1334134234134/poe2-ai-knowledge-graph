@@ -4,7 +4,7 @@
     "generated_at": "2026-12-10",
     "scope": "公开 GitHub 上的 PoE2 视觉算法、OCR、布局检测与 Agent 工具生态（已移除脚本与内存读取方案）",
     "source_account": "1334134234134（认证后核实：public_repos=0，owned repos=0，orgs=0，gists=0，starred=0）",
-    "method": "GitHub REST API 检索 + 仓库元数据 + README 阅读；检索词：poe2 / poe2 vision / poe2 ocr / poe2 bot / poe2 reinforcement learning / poe2 computer vision / path of exile ai agent / ExileApi；2026-12-10 按用户要求移除脚本/内存读取类节点，补充视觉算法方案节点；2026-12-11 增加低画质数据增强节点",
+    "method": "GitHub REST API 检索 + 仓库元数据 + README 阅读；检索词：poe2 / poe2 vision / poe2 ocr / poe2 bot / poe2 reinforcement learning / poe2 computer vision / path of exile ai agent / ExileApi；2026-12-10 按用户要求移除脚本/内存读取类节点，补充视觉算法方案节点；2026-12-11 增加低画质数据增强节点；2026-12-11 增加方案评估节点",
     "search_totals": {
       "poe2": 2349,
       "poe2 vision": 1,
@@ -24,7 +24,8 @@
       "ExileVision 的仓库描述称 computer vision overlay，但默认分支 README 实际描述的是基于 poe.ninja 的通货追踪工具，CV 能力未在 README 中得到证实。",
       "poe2-layout-detection 仍读取 Client.txt，并非严格纯视觉；保留该节点以反映现有实现。",
       "未检索到 PoE2 强化学习项目（total_count=0）；纯视觉闭环仍缺数据与仿真器。",
-      "视觉算法节点的落地方案定位为离线/私服研究，不含线上自动输入、反检测或规避反作弊的内容。"
+      "视觉算法节点的落地方案定位为离线/私服研究，不含线上自动输入、反检测或规避反作弊的内容。",
+      "方案评估节点为设计审查结论，评分与优化点基于文档，尚无实测数据支撑。"
     ],
     "removed": {
       "repositories": [
@@ -1453,6 +1454,103 @@
           ]
         }
       ]
+    },
+    {
+      "id": "assessment:design_review",
+      "type": "Assessment",
+      "label": "方案评估",
+      "description": "对当前视觉感知施工图的设计评估：综合 5.5/10，设计完整度 7/10、落地可行性 3/10。含优点、缺陷、架构/数据/评测/工程优化点与 P0–P3 门禁。",
+      "status": "review",
+      "plan": [
+        "按设计、数据、性能、评测、工程、合规六维打分，区分“设计合理”与“已验证”。",
+        "审查架构：状态契约、置信度门控、领域先验融合与捷径诊断。",
+        "审查数据与评测：MVP 上限、主动学习、置信区间与分层切片。",
+        "审查工程：调度器、可观测性、模型注册回滚与安全开关。",
+        "输出优化优先级与 P0–P3 门禁，未达门禁不进入下一阶段。"
+      ],
+      "review_plan": [
+        {
+          "title": "评估结论与评分",
+          "items": [
+            "设计完整度 7/10：分层、数据、性能、合规四块齐全，接口与验证仍偏弱。",
+            "落地可行性 3/10：无代码、无数据、无实测，策略层空白。",
+            "数据方案 5/10：采集与标注具体，但成本上限与闭环挖掘未定义。",
+            "性能方案 6/10：预算清晰，缺 p99、GPU 争用与热降频实测。",
+            "综合 5.5/10：是一份合格施工图，不是已验证系统。"
+          ]
+        },
+        {
+          "title": "设计优点",
+          "items": [
+            "感知链路解耦：检测/分割/跟踪可独立验收，失败可定位。",
+            "数据方案可执行：配对采集、分层采样、标注 SOP 与成本估算齐全。",
+            "性能预算明确：30 FPS、分项延迟、TensorRT 与降级阶梯。",
+            "合规边界清晰：离线/私服、不注入、不读内存。",
+            "模型选型务实：MobileNetV3/SegFormer-B0/YOLOv8n 均为单卡可跑。"
+          ]
+        },
+        {
+          "title": "关键设计缺陷",
+          "items": [
+            "缺少统一状态 schema：检测框、track_id、mask、网格各自为政，集成时易漂移。",
+            "缺少误差传播与不确定性：感知误差直接进入状态图，无置信度门控。",
+            "评测缺统计口径：只有点估计，没有置信区间、样本量与显著性检验。",
+            "无可复现回放：时间戳、丢帧、随机种子未固定，结果难以复现。",
+            "工程层缺失：调度器、模型注册、回滚、审计与 kill switch 未定义。",
+            "数据闭环薄弱：没有“失败样本→标注→再训练”的自动回路。"
+          ]
+        },
+        {
+          "title": "架构优化点",
+          "items": [
+            "定义统一状态契约：实体 = {id, class, bbox, track, confidence, timestamp}，所有头共用。",
+            "增加置信度校准与门控：低置信实体不进入策略层，触发重观测或降级。",
+            "显式领域先验融合层：Tab 地图、血条、稀有度颜色作为独立特征，不靠模型隐式学习。",
+            "捷径诊断：做“去特效/去颜色/去血条”消融，量化模型依赖哪些线索。",
+            "可选不确定性头：分割输出 entropy、检测输出校准温度，供上层决策。"
+          ]
+        },
+        {
+          "title": "数据优化点",
+          "items": [
+            "设 MVP 上限：10 小时录像 + 1,000 帧精标，先验证收益再扩。",
+            "建立主动学习回路：低置信/高分歧样本自动入待标队列。",
+            "配对采集比例固定：低画质帧 20–30%，高画质 ≥50%，避免增强替代真实数据。",
+            "标注质量统计：双人 IAA、gold set 抽检、漂移监控，而非只看 5–10% 复核。",
+            "数据版本化：dataset hash + 补丁版本 + 采集配置，支持回溯。"
+          ]
+        },
+        {
+          "title": "评测优化点",
+          "items": [
+            "点估计升级为区间：bootstrap 95% CI，报告样本量与最小可检测差异。",
+            "分层切片：画质、分辨率、UI 缩放、幕/地图、语言，禁止只报总体均值。",
+            "延迟看 p99 与 GPU 争用：游戏与推理同卡时测，不测空载。",
+            "消融与捷径测试：去特效、去血条、单帧 vs 时序，验证增益来源。",
+            "回放确定性：固定时间戳、丢帧策略、随机种子与引擎版本。"
+          ]
+        },
+        {
+          "title": "工程优化点",
+          "items": [
+            "调度器：优先级（跟踪>检测>分割）+ 背压 + deadline，防止优先级反转。",
+            "可观测性：每级 tracing、队列深度、丢帧原因、降级时长。",
+            "模型注册与回滚：model/dataset/engine 三元组版本化，一键回退。",
+            "安全开关：离线模式强制、审计日志、kill switch，杜绝误接线上。",
+            "GPU 争用预算：给游戏留 50% 算力，推理按余量动态降级。"
+          ]
+        },
+        {
+          "title": "路线与门禁",
+          "items": [
+            "P0：统一 schema + 10 小时数据 + 检测基线 + 回放 harness。",
+            "P1：检测/跟踪稳定，IDF1 与 mAP 达门禁后再做分割。",
+            "P2：分割 + 2.5D 网格 + 跨画质验证。",
+            "P3：策略层（BC/VLA），仅在感知指标与回放确定性达标后启动。",
+            "门禁：任一配置 p95 回退 >10% 或精度下降超阈值，阻断发布。"
+          ]
+        }
+      ]
     }
   ],
   "edges": [
@@ -2205,6 +2303,51 @@
       "source": "alg:low_quality_augmentation",
       "target": "alg:domain_adaptation",
       "relation": "complements"
+    },
+    {
+      "source": "assessment:design_review",
+      "target": "alg:visual_backbone",
+      "relation": "reviews"
+    },
+    {
+      "source": "assessment:design_review",
+      "target": "alg:semantic_segmentation",
+      "relation": "reviews"
+    },
+    {
+      "source": "assessment:design_review",
+      "target": "alg:object_detection",
+      "relation": "reviews"
+    },
+    {
+      "source": "assessment:design_review",
+      "target": "alg:multi_object_tracking",
+      "relation": "reviews"
+    },
+    {
+      "source": "assessment:design_review",
+      "target": "alg:behavior_cloning",
+      "relation": "reviews"
+    },
+    {
+      "source": "assessment:design_review",
+      "target": "alg:shadow_mode",
+      "relation": "reviews"
+    },
+    {
+      "source": "assessment:design_review",
+      "target": "alg:domain_adaptation",
+      "relation": "reviews"
+    },
+    {
+      "source": "assessment:design_review",
+      "target": "alg:low_quality_augmentation",
+      "relation": "reviews"
+    },
+    {
+      "source": "assessment:design_review",
+      "target": "repo:lifan-builds/poe-bench",
+      "relation": "evaluates"
     }
   ]
 }
