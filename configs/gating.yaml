@@ -1,0 +1,43 @@
+schema_version: "1.0.0"
+
+default:
+  low: 0.30
+  high: 0.55
+  hysteresis: 0.05
+
+classes:
+  monster_unique:
+    low: 0.20
+    high: 0.50
+  monster_rare:
+    low: 0.25
+    high: 0.55
+  monster_magic:
+    low: 0.30
+    high: 0.55
+  monster_normal:
+    low: 0.30
+    high: 0.55
+  player:
+    low: 0.55
+    high: 0.75
+  loot:
+    low: 0.50
+    high: 0.75
+  portal:
+    low: 0.60
+    high: 0.80
+  npc:
+    low: 0.60
+    high: 0.80
+  interactable:
+    low: 0.55
+    high: 0.75
+
+tracking:
+  ema_window: 5
+  new_track_min_hits: 3
+  review_min_hits: 2
+  review_window: 3
+  ttl_ms: 500
+  max_reject_rate: 0.20

@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/1334134234134/poe2-ai-knowledge-graph/schema/state_contract.v1.schema.json",
+  "title": "PoE2 Vision State Contract v1.0.0",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "frame_id",
+    "timestamp_ms",
+    "source",
+    "quality",
+    "scene",
+    "entities",
+    "regions"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "pattern": "^1\\.[0-9]+\\.[0-9]+$"
+    },
+    "frame_id": { "type": "integer", "minimum": 0 },
+    "timestamp_ms": { "type": "integer", "minimum": 0 },
+    "truncated": { "type": "boolean", "default": false },
+    "source": { "$ref": "#/$defs/source" },
+    "quality": { "$ref": "#/$defs/quality" },
+    "scene": { "$ref": "#/$defs/scene" },
+    "entities": {
+      "type": "array",
+      "maxItems": 5000,
+      "items": { "$ref": "#/$defs/entity" }
+    },
+    "regions": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/region" }
+    }
+  },
+  "$defs": {
+    "source": {
+      "type": "object",
+      "required": ["width", "height", "ui_scale", "patch", "lang", "quality"],
+      "additionalProperties": true,
+      "properties": {
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 },
+        "ui_scale": { "type": "number", "minimum": 0.5, "maximum": 3.0 },
+        "patch": { "type": "string", "minLength": 1 },
+        "lang": { "type": "string", "minLength": 2, "maxLength": 8 },
+        "quality": {
+          "type": "string",
+          "enum": ["low", "medium", "high", "unknown"]
+        }
+      }
+    },
+    "quality": {
+      "type": "object",
+      "required": ["calibrated", "degraded", "dropped_frames"],
+      "additionalProperties": true,
+      "properties": {
+        "calibrated": { "type": "boolean" },
+        "degraded": { "type": "boolean" },
+        "dropped_frames": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "scene": {
+      "type": "object",
+      "required": ["type"],
+      "additionalProperties": true,
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["town", "combat", "menu", "boss", "unknown"]
+        },
+        "map_id": { "type": ["string", "null"] }
+      }
+    },
+    "entity": {
+      "type": "object",
+      "required": ["id", "class", "bbox", "confidence"],
+      "additionalProperties": true,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "class": {
+          "type": "string",
+          "enum": [
+            "monster_normal",
+            "monster_magic",
+            "monster_rare",
+            "monster_unique",
+            "player",
+            "loot",
+            "portal",
+            "npc",
+            "interactable",
+            "unknown"
+          ]
+        },
+        "bbox": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": { "type": "number", "minimum": 0, "maximum": 1 }
+        },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "track_id": { "type": ["integer", "null"] },
+        "age": { "type": "integer", "minimum": 0 },
+        "state": {
+          "type": "string",
+          "enum": ["alive", "lost", "stale"]
+        },
+        "provenance": { "type": "string" },
+        "attrs": { "type": "object" }
+      }
+    },
+    "region": {
+      "type": "object",
+      "required": ["class", "mask_ref", "confidence"],
+      "additionalProperties": true,
+      "properties": {
+        "class": {
+          "type": "string",
+          "enum": [
+            "walkable",
+            "obstacle",
+            "water_lava",
+            "tab_map",
+            "hud",
+            "effect",
+            "interactable",
+            "unknown"
+          ]
+        },
+        "mask_ref": { "type": "string", "minLength": 1 },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    }
+  }
+}

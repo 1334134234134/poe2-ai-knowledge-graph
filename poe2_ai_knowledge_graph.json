@@ -4,7 +4,7 @@
     "generated_at": "2026-12-10",
     "scope": "公开 GitHub 上的 PoE2 视觉算法、OCR、布局检测与 Agent 工具生态（已移除脚本与内存读取方案）",
     "source_account": "1334134234134（认证后核实：public_repos=0，owned repos=0，orgs=0，gists=0，starred=0）",
-    "method": "GitHub REST API 检索 + 仓库元数据 + README 阅读；检索词：poe2 / poe2 vision / poe2 ocr / poe2 bot / poe2 reinforcement learning / poe2 computer vision / path of exile ai agent / ExileApi；2026-12-10 按用户要求移除脚本/内存读取类节点，补充视觉算法方案节点；2026-12-11 增加低画质数据增强节点；2026-12-11 增加方案评估节点；2026-12-11 增加 P0 规范节点（状态契约、误差门控）",
+    "method": "GitHub REST API 检索 + 仓库元数据 + README 阅读；检索词：poe2 / poe2 vision / poe2 ocr / poe2 bot / poe2 reinforcement learning / poe2 computer vision / path of exile ai agent / ExileApi；2026-12-10 按用户要求移除脚本/内存读取类节点，补充视觉算法方案节点；2026-12-11 增加低画质数据增强节点；2026-12-11 增加方案评估节点；2026-12-11 增加 P0 规范节点（状态契约、误差门控）；2026-12-11 落地 P0 代码（poe2_vision 包、schema、configs、tests）",
     "search_totals": {
       "poe2": 2349,
       "poe2 vision": 1,
@@ -26,7 +26,8 @@
       "未检索到 PoE2 强化学习项目（total_count=0）；纯视觉闭环仍缺数据与仿真器。",
       "视觉算法节点的落地方案定位为离线/私服研究，不含线上自动输入、反检测或规避反作弊的内容。",
       "方案评估节点为设计审查结论，评分与优化点基于文档，尚无实测数据支撑。",
-      "P0 规范节点为设计规范，尚未落地为代码与实测；阈值需按实际校准结果标定。"
+      "P0 规范节点为设计规范，尚未落地为代码与实测；阈值需按实际校准结果标定。",
+      "P0 代码已实现并通过单元测试，但尚未接入真实感知流水线，阈值仍需用实测数据校准。"
     ],
     "removed": {
       "repositories": [
@@ -1460,7 +1461,7 @@
       "id": "assessment:design_review",
       "type": "Assessment",
       "label": "方案评估",
-      "description": "对当前视觉感知施工图的设计评估：综合 5.5/10，设计完整度 7/10、落地可行性 3/10。含优点、缺陷、优化点与 P0–P3 门禁；P0 的状态契约与误差门控已补充为独立规范节点。",
+      "description": "对当前视觉感知施工图的设计评估：综合 5.5/10，设计完整度 7/10、落地可行性 3/10。含优点、缺陷、优化点与 P0–P3 门禁；P0 的状态契约与误差门控已落地为 poe2_vision 包，并通过 18 项测试。",
       "status": "review",
       "plan": [
         "按设计、数据、性能、评测、工程、合规六维打分，区分“设计合理”与“已验证”。",
@@ -1557,8 +1558,8 @@
       "id": "spec:state_contract",
       "type": "Spec",
       "label": "统一状态契约",
-      "description": "P0 修复：为检测/分割/跟踪/OCR 定义唯一、版本化的状态信封与实体字段，统一归一化坐标、时间戳、类别枚举与校验规则。",
-      "status": "p0",
+      "description": "P0 已实现：统一状态信封、归一化坐标、实体/区域 schema 与校验。代码见 poe2_vision/contract.py 与 schema/state_contract.v1.schema.json；18 项测试通过。",
+      "status": "implemented",
       "plan": [
         "冻结字段与枚举，产出 JSON Schema v1.0.0 与样例。",
         "定义归一化坐标、时间戳与实体 ID 规则。",
@@ -1647,8 +1648,8 @@
       "id": "spec:error_gating",
       "type": "Spec",
       "label": "误差门控",
-      "description": "P0 修复：基于校准置信度、类别阈值、时序一致性与跨头一致性的三级门控（accept/review/reject），阻断感知误差进入策略层。",
-      "status": "p0",
+      "description": "P0 已实现：温度校准、三级门控、时序与一致性规则、TTL 回退与拒绝率降级。代码见 poe2_vision/gating.py 与 configs/gating.yaml；18 项测试通过。",
+      "status": "implemented",
       "plan": [
         "按头做 temperature scaling，验收 ECE <0.05。",
         "定义类别阈值与三级门控（accept/review/reject）。",

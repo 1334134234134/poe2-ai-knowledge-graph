@@ -1,0 +1,54 @@
+{
+  "schema_version": "1.0.0",
+  "frame_id": 10241,
+  "timestamp_ms": 1765400000123,
+  "source": {
+    "width": 1920,
+    "height": 1080,
+    "ui_scale": 1.0,
+    "patch": "0.5.5",
+    "lang": "en",
+    "quality": "low"
+  },
+  "quality": {
+    "calibrated": true,
+    "degraded": false,
+    "dropped_frames": 0
+  },
+  "scene": {
+    "type": "combat",
+    "map_id": "map_blood_works"
+  },
+  "entities": [
+    {
+      "id": "trk:42",
+      "class": "monster_rare",
+      "bbox": [0.41, 0.52, 0.06, 0.09],
+      "confidence": 0.87,
+      "track_id": 42,
+      "age": 12,
+      "state": "alive",
+      "provenance": "det@v3",
+      "attrs": {}
+    },
+    {
+      "id": "trk:77",
+      "class": "loot",
+      "bbox": [0.32, 0.71, 0.02, 0.03],
+      "confidence": 0.64,
+      "track_id": 77,
+      "age": 3,
+      "state": "alive",
+      "provenance": "det@v3",
+      "attrs": {"rarity": "rare"}
+    }
+  ],
+  "regions": [
+    {
+      "class": "walkable",
+      "mask_ref": "rle:walkable:frame10241",
+      "confidence": 0.91
+    }
+  ],
+  "truncated": false
+}
